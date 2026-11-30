@@ -1,19 +1,34 @@
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const depcruiseCli = fileURLToPath(
+  new URL(
+    '../node_modules/dependency-cruiser/bin/dependency-cruise.mjs',
+    import.meta.url,
+  ),
+);
+
+function run(command, args) {
+  return spawnSync(command, args, { encoding: 'utf8' });
+}
 
 function runDependencyCruiser(args) {
-  return spawnSync(
-    'pnpm',
-    [
-      'exec',
-      'depcruise',
-      '--config',
-      '.dependency-cruiser.cjs',
-      '--output-type',
-      'err',
-      ...args,
-    ],
-    { encoding: 'utf8' },
-  );
+  return run(process.execPath, [
+    depcruiseCli,
+    '--config',
+    '.dependency-cruiser.cjs',
+    '--output-type',
+    'err',
+    ...args,
+  ]);
+}
+
+function report(result) {
+  process.stderr.write(result.stdout ?? '');
+  process.stderr.write(result.stderr ?? '');
+  if (result.error) {
+    process.stderr.write(`${result.error.message}\n`);
+  }
 }
 
 const sourceCheck = runDependencyCruiser([
@@ -22,17 +37,15 @@ const sourceCheck = runDependencyCruiser([
   'apps/api/src/modules',
 ]);
 if (sourceCheck.status !== 0) {
-  process.stderr.write(sourceCheck.stdout);
-  process.stderr.write(sourceCheck.stderr);
+  report(sourceCheck);
   process.exit(sourceCheck.status ?? 1);
 }
 
-const schemaCheck = spawnSync('node', ['scripts/check-cross-schema-fks.mjs'], {
-  encoding: 'utf8',
-});
+const schemaCheck = run(process.execPath, [
+  'scripts/check-cross-schema-fks.mjs',
+]);
 if (schemaCheck.status !== 0) {
-  process.stderr.write(schemaCheck.stdout);
-  process.stderr.write(schemaCheck.stderr);
+  report(schemaCheck);
   process.exit(schemaCheck.status ?? 1);
 }
 
