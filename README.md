@@ -9,14 +9,17 @@ Khung monorepo cho đồ án thương mại điện tử: NestJS modular monolit
 - Docker Engine và Docker Compose v2
 - Ít nhất 4 GB RAM trống; Elasticsearch được cấu hình heap 1 GB mặc định
 
-## Chạy local
+## Cài đặt trên máy mới
 
 ```sh
+corepack enable
+pnpm install --frozen-lockfile
 cp .env.example .env
 # Thay các giá trị change-me/replace-me trong .env trước khi dùng ngoài máy local.
-pnpm install --frozen-lockfile
 docker compose up --build --wait
 ```
+
+`corepack enable` chỉ cần chạy một lần để bật pnpm đúng phiên bản trong `packageManager`. Trên Windows, dùng `Copy-Item .env.example .env` thay cho `cp` nếu shell không hỗ trợ lệnh Unix.
 
 - Web: <http://localhost:3000>
 - API health: <http://localhost:3001/health>
