@@ -3,12 +3,17 @@ import type { Knex } from 'knex';
 import { MODULE_SCHEMAS } from './module-schemas';
 
 export async function runModuleMigrations(knex: Knex): Promise<void> {
+  const sourceDirectory =
+    process.env.NODE_ENV === 'production' ? 'dist' : 'src';
+  const migrationExtension =
+    process.env.NODE_ENV === 'production' ? '.js' : '.ts';
+
   for (const schemaName of MODULE_SCHEMAS) {
     await knex.schema.createSchemaIfNotExists(schemaName);
     await knex.migrate.latest({
       directory: resolve(
         process.cwd(),
-        'src',
+        sourceDirectory,
         'modules',
         schemaName,
         'infrastructure',
@@ -16,7 +21,7 @@ export async function runModuleMigrations(knex: Knex): Promise<void> {
       ),
       schemaName,
       tableName: 'knex_migrations',
-      loadExtensions: ['.ts'],
+      loadExtensions: [migrationExtension],
     });
   }
 }

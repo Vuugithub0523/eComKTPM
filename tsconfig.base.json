@@ -12,7 +12,6 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
     "declaration": true,
-    "sourceMap": true,
-    "outDir": "dist"
+    "sourceMap": true
   }
 }
