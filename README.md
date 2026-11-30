@@ -1,0 +1,51 @@
+# eCom KTPM — Mốc 0
+
+Khung monorepo cho đồ án thương mại điện tử: NestJS modular monolith, CQRS, event-driven, PostgreSQL theo schema, Redis, RabbitMQ, Elasticsearch và Next.js. Mốc này chỉ dựng nền tảng; chưa có nghiệp vụ Order, Payment, Catalog, Search, Cart, Pricing, Shipping, Inventory, Identity hay Loyalty.
+
+## Yêu cầu
+
+- Node.js 22 trở lên
+- pnpm 10.15.1
+- Docker Engine và Docker Compose v2
+- Ít nhất 4 GB RAM trống; Elasticsearch được cấu hình heap 1 GB mặc định
+
+## Chạy local
+
+```sh
+cp .env.example .env
+# Thay các giá trị change-me/replace-me trong .env trước khi dùng ngoài máy local.
+pnpm install --frozen-lockfile
+docker compose up --build --wait
+```
+
+- Web: <http://localhost:3000>
+- API health: <http://localhost:3001/health>
+- RabbitMQ management: <http://localhost:15672>
+- Elasticsearch: <http://localhost:9200>
+
+API chạy migration khi container khởi động. Migration tạo schema riêng cho mười module, các bảng `outbox`/`processed_events`, và bảng thu hồi token trong schema `identity`. Dữ liệu PostgreSQL, Redis, RabbitMQ và Elasticsearch được giữ trong Docker volumes; `docker compose down --volumes` xóa dữ liệu local.
+
+## Kiểm tra
+
+```sh
+pnpm format:check
+pnpm lint
+pnpm test
+pnpm check:boundaries
+pnpm test:integration
+pnpm build
+```
+
+`pnpm test` chạy unit tests không cần Docker. `pnpm test:integration` dùng Testcontainers để khởi động PostgreSQL/RabbitMQ; Docker daemon phải hoạt động. `pnpm check:boundaries` kiểm tra import giữa module, kiểm tra migration không tạo khóa ngoại chéo schema, và xác nhận fixture vi phạm bị dependency-cruiser từ chối.
+
+## Bắt đầu một module
+
+Mỗi module ở `apps/api/src/modules/<module>/` có `domain/`, `application/`, `infrastructure/`, `presentation/`, migration riêng và `index.ts` làm API công khai. Đưa port và event type cần chia sẻ vào `index.ts`; import module khác qua public API, không qua đường dẫn nội bộ. Tạo migration trong schema của module và không khai báo khóa ngoại sang schema khác. Shared kernel nằm trong `apps/api/src/shared/`.
+
+Các port ban đầu là type-only generic để chủ module tự khai báo request/response, không áp đặt nghiệp vụ. Các event contracts trong `shared/events` chỉ khai báo envelope/type.
+
+## Thành phần
+
+- `apps/api`: NestJS, `@nestjs/cqrs`, CQRS buses, auth scaffold, outbox relay và idempotent consumer.
+- `apps/notification-service`: consumer RabbitMQ độc lập, chỉ ghi nhận event vào structured log ở Mốc 0.
+- `apps/web`: Next.js + Tailwind, trang khung và health check API.
