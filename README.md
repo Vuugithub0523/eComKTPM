@@ -5,7 +5,7 @@ Khung monorepo cho đồ án thương mại điện tử: NestJS modular monolit
 ## Yêu cầu
 
 - Node.js 22 trở lên
-- pnpm 10.15.1
+- pnpm 10.15.1 (bật bằng `corepack enable` nếu máy chưa có pnpm)
 - Docker Engine và Docker Compose v2
 - Ít nhất 4 GB RAM trống; Elasticsearch được cấu hình heap 1 GB mặc định
 
@@ -49,3 +49,7 @@ Các port ban đầu là type-only generic để chủ module tự khai báo req
 - `apps/api`: NestJS, `@nestjs/cqrs`, CQRS buses, auth scaffold, outbox relay và idempotent consumer.
 - `apps/notification-service`: consumer RabbitMQ độc lập, chỉ ghi nhận event vào structured log ở Mốc 0.
 - `apps/web`: Next.js + Tailwind, trang khung và health check API.
+
+## Quyết định kiến trúc
+
+Các ADR nằm trong `docs/adr/`: mẫu quyết định, Modular Monolith, transactional outbox/consumer idempotent, schema riêng cho từng module và cưỡng chế ranh giới bằng dependency-cruiser. Khi thay đổi một quyết định đáng kể, thêm ADR mới thay vì sửa lịch sử ADR cũ.
