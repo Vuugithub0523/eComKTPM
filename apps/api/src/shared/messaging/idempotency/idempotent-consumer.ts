@@ -1,5 +1,5 @@
 import type { Channel } from 'amqplib';
-import type { ConsumeMessage } from 'amqplib';
+import type { Message } from 'amqplib';
 import type { Knex } from 'knex';
 import type { LoggerService } from '@nestjs/common';
 import type { DomainEvent } from '../../events/domain-event';
@@ -40,7 +40,7 @@ export abstract class IdempotentConsumer {
     private readonly logger: Pick<LoggerService, 'error'>,
   ) {}
 
-  async consume(message: ConsumeMessage): Promise<void> {
+  async consume(message: Message): Promise<void> {
     let event: DomainEvent;
     try {
       event = decodeEvent(message.content);
