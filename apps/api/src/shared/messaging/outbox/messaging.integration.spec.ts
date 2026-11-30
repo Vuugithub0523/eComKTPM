@@ -137,6 +137,7 @@ describe('PostgreSQL and RabbitMQ messaging infrastructure', () => {
       { baseBackoffMs: 1 },
     );
 
+    await closeObserver();
     await rabbit.stop();
     rabbit = undefined;
 
@@ -224,5 +225,12 @@ describe('PostgreSQL and RabbitMQ messaging infrastructure', () => {
       'domain.events',
       'ProductCreated',
     );
+  }
+
+  async function closeObserver(): Promise<void> {
+    await observerChannel?.close();
+    observerChannel = undefined;
+    await observerConnection?.close();
+    observerConnection = undefined;
   }
 });

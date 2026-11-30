@@ -38,4 +38,7 @@ jobs:
             grafana/k6:0.54.0 run /scripts/api-health.js
       - name: Stop Compose services
         if: always()
-        run: docker compose down --volumes --remove-orphans
+        run: |
+          if [ -f .env ]; then
+            docker compose down --volumes --remove-orphans
+          fi
