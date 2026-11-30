@@ -15,4 +15,4 @@ ENV NODE_ENV=production
 RUN corepack enable
 COPY --from=build /workspace /workspace
 EXPOSE 3001
-CMD ["pnpm", "--filter", "@ecom/api", "start"]
+CMD ["sh", "-c", "pnpm --filter @ecom/api migrate && pnpm --filter @ecom/api start"]

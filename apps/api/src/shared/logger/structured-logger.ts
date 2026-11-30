@@ -30,7 +30,15 @@ export class StructuredLogger implements LoggerService {
       timestamp: new Date().toISOString(),
       level,
       message: String(message),
-      ...(context.length > 0 ? { context } : {}),
+      ...(context.length > 0
+        ? {
+            context: context.map((item) =>
+              item instanceof Error
+                ? { name: item.name, message: item.message, stack: item.stack }
+                : item,
+            ),
+          }
+        : {}),
       ...(this.correlation.correlationId
         ? { correlationId: this.correlation.correlationId }
         : {}),
