@@ -4,6 +4,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint \"src/**/*.ts\"",
+    "migrate": "ts-node src/shared/migrations/migrate.ts",
     "start": "node dist/main.js",
     "start:dev": "nest start --watch",
     "test": "jest --runInBand"

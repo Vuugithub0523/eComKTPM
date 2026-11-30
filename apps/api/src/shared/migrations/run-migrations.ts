@@ -1,0 +1,22 @@
+import { resolve } from 'node:path';
+import type { Knex } from 'knex';
+import { MODULE_SCHEMAS } from './module-schemas';
+
+export async function runModuleMigrations(knex: Knex): Promise<void> {
+  for (const schemaName of MODULE_SCHEMAS) {
+    await knex.schema.createSchemaIfNotExists(schemaName);
+    await knex.migrate.latest({
+      directory: resolve(
+        process.cwd(),
+        'src',
+        'modules',
+        schemaName,
+        'infrastructure',
+        'migrations',
+      ),
+      schemaName,
+      tableName: 'knex_migrations',
+      loadExtensions: ['.ts'],
+    });
+  }
+}
