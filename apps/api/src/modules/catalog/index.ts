@@ -1,7 +1,16 @@
 // Public API for Catalog: export ports and event contracts here.
-import type { ModulePort } from '../../shared/modules/module-port';
 
-export type CatalogPort<TRequest, TResult> = ModulePort<TRequest, TResult>;
+export type VariantView = Readonly<{
+  variantId: string;
+  productId: string;
+  sku: string;
+  name: string;
+}>;
+
+export interface CatalogPort {
+  getVariants(ids: string[]): Promise<VariantView[]>;
+}
+
 export type {
   ProductCreated,
   ProductUpdated,
