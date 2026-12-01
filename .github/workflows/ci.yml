@@ -25,6 +25,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm test
+      - run: pnpm test:e2e
       - run: pnpm check:boundaries
       - name: Pre-pull integration test images
         run: |
