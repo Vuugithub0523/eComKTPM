@@ -1,6 +1,6 @@
 # eCom KTPM — Mốc 0
 
-Khung monorepo cho đồ án thương mại điện tử: NestJS modular monolith, CQRS, event-driven, PostgreSQL theo schema, Redis, RabbitMQ, Elasticsearch và Next.js. Mốc này chỉ dựng nền tảng; chưa có nghiệp vụ Order, Payment, Catalog, Search, Cart, Pricing, Shipping, Inventory, Identity hay Loyalty.
+Khung monorepo cho đồ án thương mại điện tử: NestJS modular monolith, CQRS, event-driven, PostgreSQL theo schema, Redis, RabbitMQ, Elasticsearch và Next.js. Order/Inventory hiện có lát cắt checkout đầu tiên (tính giá qua port, giữ kho, lưu snapshot/outbox và hủy đơn); các module nghiệp vụ còn lại vẫn đang được phát triển.
 
 ## Yêu cầu
 
@@ -34,12 +34,15 @@ API chạy migration khi container khởi động. Migration tạo schema riêng
 pnpm format:check
 pnpm lint
 pnpm test
+pnpm --filter @ecom/api test:e2e
 pnpm check:boundaries
 pnpm test:integration
 pnpm build
 ```
 
-`pnpm test` chạy unit tests không cần Docker. `pnpm test:integration` dùng Testcontainers để khởi động PostgreSQL/RabbitMQ; Docker daemon phải hoạt động. `pnpm check:boundaries` kiểm tra import giữa module, kiểm tra migration không tạo khóa ngoại chéo schema, và xác nhận fixture vi phạm bị dependency-cruiser từ chối.
+`pnpm test` chạy unit tests không cần Docker. `pnpm test:integration` dùng Testcontainers để khởi động PostgreSQL/RabbitMQ; Docker daemon phải hoạt động. `pnpm check:boundaries` kiểm tra import giữa module, cấm khóa ngoại chéo schema, và xác nhận các fixture vi phạm ranh giới module/testing bị từ chối.
+
+`pnpm --filter @ecom/api test:e2e` chạy checkout thử với các port giả trong `modules/<module>/testing/`, không cần Docker hoặc adapter thật của module khác. Chỉ file test được phép import từ thư mục `testing/`.
 
 ## Bắt đầu một module
 

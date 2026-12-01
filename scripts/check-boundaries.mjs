@@ -64,4 +64,19 @@ if (
   process.exit(1);
 }
 
+const testingImportCheck = runDependencyCruiser([
+  'apps/api/src/modules/catalog/__boundary_fixtures__/illegal-testing-import.ts',
+]);
+const testingImportOutput = `${testingImportCheck.stdout}${testingImportCheck.stderr}`;
+if (
+  testingImportCheck.status === 0 ||
+  !testingImportOutput.includes('no-testing-imports-outside-tests')
+) {
+  process.stderr.write(
+    'Dependency-cruiser did not block a production import from testing/.\n',
+  );
+  process.stderr.write(testingImportOutput);
+  process.exit(1);
+}
+
 console.info('Module boundaries and schema migration references are valid.');
