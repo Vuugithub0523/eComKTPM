@@ -9,7 +9,9 @@ Quy ước "chỉ import module khác qua `index.ts`" rất dễ bị vi phạm 
 
 ## Quyết định
 
-Dùng dependency-cruiser với một rule `error` cho mỗi module: mã trong `apps/api/src/modules/<module>/` không được trỏ tới file nội bộ của module khác; chỉ `modules/<other>/index.ts` là hợp lệ. CI chạy `pnpm check:boundaries`. Script kiểm tra còn chạy dependency-cruiser trên một fixture vi phạm cố ý trong `__boundary_fixtures__` và chỉ thành công khi rule thực sự bắt được vi phạm, tránh trường hợp cấu hình bị vô hiệu hóa mà CI vẫn xanh.
+Dùng dependency-cruiser với một rule `error` cho mỗi module: mã trong `apps/api/src/modules/<module>/` không được trỏ tới file nội bộ của module khác; chỉ `modules/<other>/index.ts` là hợp lệ, ngoại trừ adapter `testing/` chỉ được dùng từ file test. CI chạy `pnpm check:boundaries`. Script xác nhận bằng fixture vi phạm rằng cả hai quy tắc vẫn thực sự hoạt động.
+
+Các adapter giả của module được đặt trong `modules/<module>/testing/` để test có thể chạy độc lập. Chỉ file test được import các adapter này; mã chạy thật không được phụ thuộc vào `testing/`.
 
 ## Hệ quả
 

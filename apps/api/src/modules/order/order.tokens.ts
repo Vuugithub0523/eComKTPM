@@ -1,0 +1,2 @@
+export const PLACE_ORDER_HANDLER = Symbol('PLACE_ORDER_HANDLER');
+export const CANCEL_ORDER_HANDLER = Symbol('CANCEL_ORDER_HANDLER');
