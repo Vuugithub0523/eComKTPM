@@ -22,7 +22,7 @@ import { OutboxWriter } from './outbox-writer';
 import { RabbitEventPublisher } from './rabbit-event-publisher';
 import type { EventPublisher } from './outbox.types';
 
-jest.setTimeout(120_000);
+jest.setTimeout(300_000);
 
 const RABBIT_USER = 'integration-user';
 const RABBIT_PASSWORD = 'integration-password';
@@ -78,6 +78,7 @@ describe('PostgreSQL and RabbitMQ messaging infrastructure', () => {
       .withDatabase('ecom')
       .withUsername('integration-user')
       .withPassword('integration-password')
+      .withStartupTimeout(180_000)
       .start();
     knex = knexFactory({
       client: 'pg',
@@ -95,13 +96,22 @@ describe('PostgreSQL and RabbitMQ messaging infrastructure', () => {
         RABBITMQ_DEFAULT_USER: RABBIT_USER,
         RABBITMQ_DEFAULT_PASS: RABBIT_PASSWORD,
       })
+      .withStartupTimeout(180_000)
       .start();
     await createObserverQueue();
   });
 
   afterAll(async () => {
-    await observerChannel?.close();
-    await observerConnection?.close();
+    try {
+      await observerChannel?.close();
+    } catch {
+      // Connection may already be closed when the broker is restarted.
+    }
+    try {
+      await observerConnection?.close();
+    } catch {
+      // Connection may already be closed when the broker is restarted.
+    }
     await knex?.destroy();
     await rabbit?.stop();
     await postgres?.stop();
@@ -155,6 +165,7 @@ describe('PostgreSQL and RabbitMQ messaging infrastructure', () => {
         RABBITMQ_DEFAULT_USER: RABBIT_USER,
         RABBITMQ_DEFAULT_PASS: RABBIT_PASSWORD,
       })
+      .withStartupTimeout(180_000)
       .start();
     await createObserverQueue();
     const publisher = new RabbitEventPublisher(rabbitUrl(rabbit), logger);
@@ -213,7 +224,9 @@ describe('PostgreSQL and RabbitMQ messaging infrastructure', () => {
       throw new Error('RabbitMQ container is unavailable');
     }
     observerConnection = await connect(rabbitUrl(rabbit));
+    observerConnection.on('error', () => undefined);
     observerChannel = await observerConnection.createChannel();
+    observerChannel.on('error', () => undefined);
     await observerChannel.assertExchange('domain.events', 'topic', {
       durable: true,
     });

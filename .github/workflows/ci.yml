@@ -26,11 +26,15 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm check:boundaries
+      - name: Pre-pull integration test images
+        run: |
+          docker pull postgres:17-alpine
+          docker pull rabbitmq:4-management-alpine
       - run: pnpm test:integration
       - name: Build and start Compose services
         run: |
           cp .env.example .env
-          docker compose up --build --wait --wait-timeout 300
+          docker compose up --build --wait --wait-timeout 600
       - name: k6 API smoke test
         run: |
           docker run --rm --network host \
@@ -38,4 +42,7 @@ jobs:
             grafana/k6:0.54.0 run /scripts/api-health.js
       - name: Stop Compose services
         if: always()
-        run: docker compose down --volumes --remove-orphans
+        run: |
+          if [ -f .env ]; then
+            docker compose down --volumes --remove-orphans
+          fi
