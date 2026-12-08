@@ -69,9 +69,10 @@ Permission chỉ trả lời "được gọi loại endpoint này không"; quy t
 | T09 | Dùng lại refresh token thu hồi cả family              | e2e         | đạt        |
 | T10 | Logout thu hồi access token hiện tại                  | e2e         | đạt        |
 | T11 | Token sai chữ ký/hết hạn bị 401                       | unit        | đạt        |
+| T12 | Thiếu permission bị 403                               | unit        | đạt        |
+| T13 | Thiếu Bearer hoặc header sai định dạng bị 401         | unit        | đạt        |
+| T14 | Duyệt route: chỉ `logout`/`me` được guard             | unit        | đạt        |
 | T15 | Tài khoản `DISABLED` không đăng nhập được             | unit/e2e    | đạt        |
-
-T12–T14 (403 theo permission, thiếu Bearer, duyệt toàn bộ route) sẽ bổ sung khi các module nghiệp vụ gắn `@RequirePermissions`; guard và chuỗi xác thực đã sẵn sàng.
 
 ## Cấu hình
 
