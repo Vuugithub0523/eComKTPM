@@ -1,6 +1,6 @@
 # eCom KTPM — Mốc 0
 
-Khung monorepo cho đồ án thương mại điện tử: NestJS modular monolith, CQRS, event-driven, PostgreSQL theo schema, Redis, RabbitMQ, Elasticsearch và Next.js. Order/Inventory hiện có lát cắt checkout đầu tiên (tính giá qua port, giữ kho, lưu snapshot/outbox và hủy đơn); các module nghiệp vụ còn lại vẫn đang được phát triển.
+Khung monorepo cho đồ án thương mại điện tử: NestJS modular monolith, CQRS, event-driven, PostgreSQL theo schema, Redis, RabbitMQ, Elasticsearch và Next.js. Order/Inventory có lát cắt checkout (tính giá qua port, giữ kho, lưu snapshot/outbox và hủy đơn); Payment có luồng VNPay sandbox/IPN, COD và MoMo mock, ghi event thanh toán qua outbox; Notification service tiêu thụ event từ RabbitMQ. Các module nghiệp vụ còn lại vẫn đang được phát triển.
 
 ## Yêu cầu
 
@@ -43,6 +43,10 @@ pnpm build
 `pnpm test` chạy unit tests không cần Docker. `pnpm test:integration` dùng Testcontainers để khởi động PostgreSQL/RabbitMQ; Docker daemon phải hoạt động. `pnpm check:boundaries` kiểm tra import giữa module, cấm khóa ngoại chéo schema, và xác nhận các fixture vi phạm ranh giới module/testing bị từ chối.
 
 `pnpm --filter @ecom/api test:e2e` chạy checkout thử với các port giả trong `modules/<module>/testing/`, không cần Docker hoặc adapter thật của module khác. Chỉ file test được phép import từ thư mục `testing/`.
+
+## Thanh toán
+
+Payment hỗ trợ COD, MoMo mock và VNPay sandbox. Điền `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` và các biến `VNPAY_*` trong `.env` (xem `.env.example`) để bật tạo giao dịch và nhận IPN. Luồng thử nghiệm, quy tắc chữ ký và mô hình dữ liệu nằm trong `docs/bounded-contexts/payment.md`.
 
 ## Bắt đầu một module
 
