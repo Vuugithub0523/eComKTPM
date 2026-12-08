@@ -11,6 +11,14 @@ services:
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
       ELASTICSEARCH_URL: http://elasticsearch:9200
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
+      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
+      VNPAY_PAYMENT_URL: ${VNPAY_PAYMENT_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+      VNPAY_REFUND_URL: ${VNPAY_REFUND_URL:-https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
+      VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-http://localhost:3001/payments/vnpay/return}
+      VNPAY_IP_ADDRESS: ${VNPAY_IP_ADDRESS:-127.0.0.1}
+      VNPAY_REFUND_ACTOR: ${VNPAY_REFUND_ACTOR:-ecom-system}
+      PAYMENT_SANDBOX_TESTING_ENABLED: ${PAYMENT_SANDBOX_TESTING_ENABLED:-true}
     ports:
       - '${API_PORT:-3001}:3001'
     restart: unless-stopped
