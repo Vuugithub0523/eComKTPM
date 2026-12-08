@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { fetchMe, getAccessToken, logout, type AuthUser } from '@/lib/auth';
 
 export default function HomePage() {
   const [apiStatus, setApiStatus] = useState('Đang kiểm tra API...');
+  const [user, setUser] = useState<AuthUser | null>(null);
 
   useEffect(() => {
     const baseUrl =
@@ -19,6 +21,20 @@ export default function HomePage() {
       .catch(() => setApiStatus('Không thể kết nối API'));
   }, []);
 
+  useEffect(() => {
+    if (!getAccessToken()) {
+      return;
+    }
+    fetchMe()
+      .then(setUser)
+      .catch(() => setUser(null));
+  }, []);
+
+  async function handleLogout(): Promise<void> {
+    await logout();
+    setUser(null);
+  }
+
   return (
     <main className="mx-auto max-w-3xl p-8">
       <h1 className="text-3xl font-semibold">eCom KTPM</h1>
@@ -26,9 +42,29 @@ export default function HomePage() {
       <p className="mt-2" role="status">
         {apiStatus}
       </p>
-      <a className="mt-6 inline-block underline" href="/login">
-        Đăng nhập
-      </a>
+      {user ? (
+        <div className="mt-6 flex items-center gap-4">
+          <span>
+            Xin chào <strong>{user.email}</strong>
+          </span>
+          <button
+            className="rounded border px-3 py-1 text-sm"
+            type="button"
+            onClick={handleLogout}
+          >
+            Đăng xuất
+          </button>
+        </div>
+      ) : (
+        <div className="mt-6 flex gap-4">
+          <a className="inline-block underline" href="/login">
+            Đăng nhập
+          </a>
+          <a className="inline-block underline" href="/register">
+            Đăng ký
+          </a>
+        </div>
+      )}
     </main>
   );
 }

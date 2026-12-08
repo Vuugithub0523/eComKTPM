@@ -1,6 +1,6 @@
 # eCom KTPM — Mốc 0
 
-Khung monorepo cho đồ án thương mại điện tử: NestJS modular monolith, CQRS, event-driven, PostgreSQL theo schema, Redis, RabbitMQ, Elasticsearch và Next.js. Order/Inventory có lát cắt checkout (tính giá qua port, giữ kho, lưu snapshot/outbox và hủy đơn); Payment có luồng VNPay sandbox/IPN, COD và MoMo mock, ghi event thanh toán qua outbox; Notification service tiêu thụ event từ RabbitMQ. Các module nghiệp vụ còn lại vẫn đang được phát triển.
+Khung monorepo cho đồ án thương mại điện tử: NestJS modular monolith, CQRS, event-driven, PostgreSQL theo schema, Redis, RabbitMQ, Elasticsearch và Next.js. Identity có đăng ký/đăng nhập, access token 15 phút, refresh token 7 ngày xoay vòng và phân quyền theo role; Order/Inventory có lát cắt checkout (tính giá qua port, giữ kho, lưu snapshot/outbox và hủy đơn); Payment có luồng VNPay sandbox/IPN, COD và MoMo mock, ghi event thanh toán qua outbox; Notification service tiêu thụ event từ RabbitMQ. Các module nghiệp vụ còn lại vẫn đang được phát triển.
 
 ## Yêu cầu
 
@@ -44,6 +44,10 @@ pnpm build
 
 `pnpm --filter @ecom/api test:e2e` chạy checkout thử với các port giả trong `modules/<module>/testing/`, không cần Docker hoặc adapter thật của module khác. Chỉ file test được phép import từ thư mục `testing/`.
 
+## Đăng ký và đăng nhập
+
+Identity nằm trong schema `identity` với `users`, `roles`, `refresh_tokens`. API công khai gồm `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`; các route `POST /auth/logout` và `GET /auth/me` yêu cầu Bearer token. Access token là JWT HS256 15 phút; refresh token 7 ngày được xoay vòng, chỉ lưu `sha256` trong DB và dùng lại token cũ sẽ thu hồi cả family. Điền `JWT_SECRET` (tối thiểu 32 ký tự), `JWT_ACCESS_TTL_SECONDS`, `JWT_REFRESH_TTL_DAYS`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` trong `.env` (xem `.env.example`). Admin đầu tiên được tạo idempotent khi API khởi động. Chi tiết thiết kế, bảng permission và ma trận test ở `docs/bounded-contexts/identity.md`; chiến lược lưu token phía web ở `docs/adr/ADR-0005-token-storage.md`.
+
 ## Thanh toán
 
 Payment hỗ trợ COD, MoMo mock và VNPay sandbox. Điền `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` và các biến `VNPAY_*` trong `.env` (xem `.env.example`) để bật tạo giao dịch và nhận IPN. Luồng thử nghiệm, quy tắc chữ ký và mô hình dữ liệu nằm trong `docs/bounded-contexts/payment.md`.
@@ -62,6 +66,6 @@ Các port ban đầu là type-only generic để chủ module tự khai báo req
 
 ## Quyết định kiến trúc
 
-Các ADR nằm trong `docs/adr/`: mẫu quyết định, Modular Monolith, transactional outbox/consumer idempotent, schema riêng cho từng module và cưỡng chế ranh giới bằng dependency-cruiser. Khi thay đổi một quyết định đáng kể, thêm ADR mới thay vì sửa lịch sử ADR cũ.
+Các ADR nằm trong `docs/adr/`: mẫu quyết định, Modular Monolith, transactional outbox/consumer idempotent, schema riêng cho từng module, cưỡng chế ranh giới bằng dependency-cruiser và chiến lược lưu token phía web. Khi thay đổi một quyết định đáng kể, thêm ADR mới thay vì sửa lịch sử ADR cũ.
 
 Kế hoạch thiết kế đăng ký/đăng nhập đầy đủ nằm trong `docs/design/auth-identity.md`.

@@ -1,4 +1,5 @@
 // Public API for Identity: export ports and event contracts here.
-import type { ModulePort } from '../../shared/modules/module-port';
-
-export type IdentityPort<TRequest, TResult> = ModulePort<TRequest, TResult>;
+export type { UserRegistered } from '../../shared/events/contracts';
+export type { RoleName } from './domain/role';
+export { ROLE_PERMISSIONS, permissionsFor } from './domain/role';
+export { IdentityModule } from './identity.module';

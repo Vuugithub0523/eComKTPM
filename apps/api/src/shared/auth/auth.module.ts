@@ -18,9 +18,16 @@ import { TOKEN_REVOCATION_STORE } from './token-revocation.store';
     JwtModule.registerAsync({
       imports: [AppConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        secret: config.getOrThrow<string>('JWT_SECRET'),
-      }),
+      useFactory: (config: ConfigService) => {
+        const secret = config.getOrThrow<string>('JWT_SECRET');
+        if (secret.length < 32) {
+          throw new Error('JWT_SECRET must be at least 32 characters long');
+        }
+        return {
+          secret,
+          signOptions: { algorithm: 'HS256' as const },
+        };
+      },
     }),
   ],
   providers: [
@@ -51,6 +58,6 @@ import { TOKEN_REVOCATION_STORE } from './token-revocation.store';
     },
     AuthenticationGuard,
   ],
-  exports: [AuthenticationChain, AuthenticationGuard],
+  exports: [AuthenticationChain, AuthenticationGuard, JwtModule],
 })
 export class AuthModule {}

@@ -30,7 +30,9 @@ module.exports = {
       severity: 'error',
       comment: 'Testing adapters may only be imported by test files.',
       from: {
-        pathNot: '\\.(spec|test)\\.ts$',
+        // Test files and helpers inside a module's testing/ folder may import
+        // the in-memory adapters; production code may not.
+        pathNot: ['\\.(spec|test)\\.ts$', '/testing/'],
       },
       to: {
         path: '^apps/api/src/modules/[^/]+/testing/',

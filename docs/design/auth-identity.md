@@ -1,5 +1,7 @@
 # Thiết kế Identity: đăng ký và đăng nhập hoàn chỉnh
 
+> Bản triển khai hiện tại bám theo kế hoạch "Module Identity" của Vai D: scrypt thay Argon2id, hai role `CUSTOMER`/`ADMIN`, không xác minh email, và lưu token phía web trong `localStorage` (xem `docs/adr/ADR-0005-token-storage.md`). Tài liệu này giữ lại như tham chiếu thiết kế đầy đủ cho giai đoạn sau.
+
 - Trạng thái: Kế hoạch thiết kế
 - Phạm vi: khách hàng (CUSTOMER), nhân viên (STAFF), quản trị (ADMIN)
 - Liên quan: `docs/adr/ADR-0002-transactional-outbox.md`, `shared/auth`, `apps/web`

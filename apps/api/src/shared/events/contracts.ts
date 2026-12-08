@@ -1,5 +1,6 @@
 import type { DomainEvent } from './domain-event';
 
+export type UserRegistered = DomainEvent<'UserRegistered'>;
 export type ProductCreated = DomainEvent<'ProductCreated'>;
 export type ProductUpdated = DomainEvent<'ProductUpdated'>;
 export type PriceChanged = DomainEvent<'PriceChanged'>;
