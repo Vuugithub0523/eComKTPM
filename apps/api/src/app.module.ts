@@ -8,6 +8,7 @@ import { LoggerModule } from './shared/logger/logger.module';
 import { OutboxRelayWorker } from './shared/messaging/outbox/outbox-relay-worker';
 import { RabbitMessagingModule } from './shared/messaging/outbox/rabbit-messaging.module';
 import { HealthController } from './health.controller';
+import { PaymentModule } from './modules/payment/payment.module';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { HealthController } from './health.controller';
     DatabaseModule,
     LoggerModule,
     RabbitMessagingModule,
+    PaymentModule,
   ],
   controllers: [HealthController],
   providers: [OutboxRelayWorker],
