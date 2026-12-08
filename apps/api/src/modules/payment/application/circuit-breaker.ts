@@ -18,7 +18,8 @@ export class CircuitBreaker {
     private readonly resetTimeoutMs = 10_000,
     private readonly now: () => number = Date.now,
   ) {
-    if (failureThreshold < 1 || resetTimeoutMs < 1) throw new Error('Invalid circuit breaker configuration');
+    if (failureThreshold < 1 || resetTimeoutMs < 1)
+      throw new Error('Invalid circuit breaker configuration');
   }
 
   get state(): CircuitState {
@@ -29,7 +30,8 @@ export class CircuitBreaker {
 
   async execute<T>(operation: () => Promise<T>): Promise<T> {
     const state = this.state;
-    if (state === 'OPEN' || (state === 'HALF_OPEN' && this.halfOpenProbe)) throw new CircuitOpenError();
+    if (state === 'OPEN' || (state === 'HALF_OPEN' && this.halfOpenProbe))
+      throw new CircuitOpenError();
     if (state === 'HALF_OPEN') this.halfOpenProbe = true;
     try {
       const result = await operation();
@@ -38,7 +40,8 @@ export class CircuitBreaker {
       return result;
     } catch (error) {
       this.failures += 1;
-      if (state === 'HALF_OPEN' || this.failures >= this.failureThreshold) this.openedAt = this.now();
+      if (state === 'HALF_OPEN' || this.failures >= this.failureThreshold)
+        this.openedAt = this.now();
       throw error;
     } finally {
       this.halfOpenProbe = false;

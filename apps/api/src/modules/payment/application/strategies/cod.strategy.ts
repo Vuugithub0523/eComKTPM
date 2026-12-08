@@ -1,4 +1,8 @@
-import type { PaymentRequest, PaymentResult, PaymentStrategy } from '../ports/payment-strategy';
+import type {
+  PaymentRequest,
+  PaymentResult,
+  PaymentStrategy,
+} from '../ports/payment-strategy';
 
 // Strategy: COD follows the same initiation port without an external gateway.
 export class CodStrategy implements PaymentStrategy {

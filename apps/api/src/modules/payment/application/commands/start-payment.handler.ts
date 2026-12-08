@@ -29,8 +29,14 @@ export class StartPaymentHandler<TTransaction> {
   ) {}
 
   async execute(command: StartPaymentCommand) {
-    if (!command.correlationId || !Number.isFinite(command.amount) || command.amount < 0) {
-      throw new InvalidPaymentRequestError('Correlation ID and a non-negative amount are required');
+    if (
+      !command.correlationId ||
+      !Number.isFinite(command.amount) ||
+      command.amount < 0
+    ) {
+      throw new InvalidPaymentRequestError(
+        'Correlation ID and a non-negative amount are required',
+      );
     }
     const paymentId = this.createId();
     const now = new Date().toISOString();
@@ -45,34 +51,49 @@ export class StartPaymentHandler<TTransaction> {
       updatedAt: now,
     });
 
-    await this.unitOfWork.execute((transaction) => this.payments.save(payment, transaction));
+    await this.unitOfWork.execute((transaction) =>
+      this.payments.save(payment, transaction),
+    );
     const strategy = this.strategies.create(command.method);
     try {
-      return { paymentId, ...(await strategy.initiate({
+      return {
         paymentId,
-        orderId: command.orderId,
-        amount: command.amount,
-        currency: command.currency,
-        ...(command.returnUrl ? { returnUrl: command.returnUrl } : {}),
-      })) };
+        ...(await strategy.initiate({
+          paymentId,
+          orderId: command.orderId,
+          amount: command.amount,
+          currency: command.currency,
+          ...(command.returnUrl ? { returnUrl: command.returnUrl } : {}),
+        })),
+      };
     } catch (error) {
       payment.markFailed('GATEWAY_UNAVAILABLE');
       await this.unitOfWork.execute(async (transaction) => {
         await this.payments.save(payment, transaction);
-        await this.outbox.append(this.failedEvent(payment.snapshot, command.correlationId), transaction);
+        await this.outbox.append(
+          this.failedEvent(payment.snapshot, command.correlationId),
+          transaction,
+        );
       });
       throw error;
     }
   }
 
-  private failedEvent(payment: PaymentAggregate['snapshot'], correlationId: string): DomainEvent {
+  private failedEvent(
+    payment: PaymentAggregate['snapshot'],
+    correlationId: string,
+  ): DomainEvent {
     const event: DomainEvent<'PaymentFailed'> = {
       eventId: this.createId(),
       occurredAt: new Date().toISOString(),
       correlationId,
       version: 1,
       eventType: 'PaymentFailed',
-      payload: { orderId: payment.orderId, userId: payment.userId, reasonCode: payment.failureCode ?? 'GATEWAY_UNAVAILABLE' },
+      payload: {
+        orderId: payment.orderId,
+        userId: payment.userId,
+        reasonCode: payment.failureCode ?? 'GATEWAY_UNAVAILABLE',
+      },
     };
     return event;
   }

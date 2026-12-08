@@ -7,8 +7,13 @@ export class PaymentStrategyFactory {
   constructor(private readonly strategies: readonly PaymentStrategy[]) {}
 
   create(method: PaymentMethod): PaymentStrategy {
-    const strategy = this.strategies.find((candidate) => candidate.method === method);
-    if (!strategy) throw new InvalidPaymentRequestError(`Unsupported payment method: ${method}`);
+    const strategy = this.strategies.find(
+      (candidate) => candidate.method === method,
+    );
+    if (!strategy)
+      throw new InvalidPaymentRequestError(
+        `Unsupported payment method: ${method}`,
+      );
     return strategy;
   }
 }

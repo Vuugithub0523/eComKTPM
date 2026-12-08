@@ -16,8 +16,12 @@ export async function up(knex: Knex): Promise<void> {
     table.timestamp('created_at', { useTz: true }).notNullable();
     table.timestamp('updated_at', { useTz: true }).notNullable();
     table.check("method IN ('COD', 'VNPAY', 'MOMO')");
-    table.check("status IN ('PENDING', 'SUCCEEDED', 'FAILED', 'PARTIALLY_REFUNDED', 'REFUNDED')");
-    table.check('amount >= 0 AND refunded_amount >= 0 AND refunded_amount <= amount');
+    table.check(
+      "status IN ('PENDING', 'SUCCEEDED', 'FAILED', 'PARTIALLY_REFUNDED', 'REFUNDED')",
+    );
+    table.check(
+      'amount >= 0 AND refunded_amount >= 0 AND refunded_amount <= amount',
+    );
   });
 
   await knex.schema.withSchema('payment').createTable('refunds', (table) => {
@@ -26,7 +30,10 @@ export async function up(knex: Knex): Promise<void> {
     table.decimal('amount', 18, 2).notNullable();
     table.string('reason', 255).notNullable();
     table.string('status', 16).notNullable();
-    table.timestamp('created_at', { useTz: true }).notNullable().defaultTo(knex.fn.now());
+    table
+      .timestamp('created_at', { useTz: true })
+      .notNullable()
+      .defaultTo(knex.fn.now());
     table.index(['payment_id', 'created_at']);
     table.check('amount > 0');
     table.check("status IN ('SUCCEEDED', 'FAILED')");

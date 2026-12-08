@@ -5,15 +5,17 @@ export interface PaymentProcessor {
 }
 
 export interface RefundProcessor {
-  refund(request: Readonly<{
-    gatewayTransactionId: string;
-    paymentReference: string;
-    transactionDate: string;
-    amount: number;
-    currency: string;
-    capturedAmount: number;
-    reason: string;
-  }>): Promise<void>;
+  refund(
+    request: Readonly<{
+      gatewayTransactionId: string;
+      paymentReference: string;
+      transactionDate: string;
+      amount: number;
+      currency: string;
+      capturedAmount: number;
+      reason: string;
+    }>,
+  ): Promise<void>;
 }
 
 export interface SignatureVerifier {

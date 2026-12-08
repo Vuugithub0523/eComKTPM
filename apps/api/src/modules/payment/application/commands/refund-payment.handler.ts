@@ -15,18 +15,29 @@ export class RefundPaymentHandler<TTransaction> {
     private readonly createId: () => string = randomUUID,
   ) {}
 
-  async execute(command: Readonly<{
-    paymentId: string;
-    amount: number;
-    reason: string;
-    correlationId: string;
-  }>): Promise<void> {
+  async execute(
+    command: Readonly<{
+      paymentId: string;
+      amount: number;
+      reason: string;
+      correlationId: string;
+    }>,
+  ): Promise<void> {
     await this.unitOfWork.execute(async (transaction) => {
-      const payment = await this.payments.findByIdForUpdate(command.paymentId, transaction);
+      const payment = await this.payments.findByIdForUpdate(
+        command.paymentId,
+        transaction,
+      );
       if (!payment) throw new InvalidRefundError('Payment was not found');
       const snapshot = payment.snapshot;
-      if (snapshot.method !== 'VNPAY' || !snapshot.gatewayTransactionId || !snapshot.gatewayTransactionDate) {
-        throw new InvalidRefundError('Only captured VNPay payments can be refunded automatically');
+      if (
+        snapshot.method !== 'VNPAY' ||
+        !snapshot.gatewayTransactionId ||
+        !snapshot.gatewayTransactionDate
+      ) {
+        throw new InvalidRefundError(
+          'Only captured VNPay payments can be refunded automatically',
+        );
       }
       await this.processor.refund({
         gatewayTransactionId: snapshot.gatewayTransactionId,
@@ -40,14 +51,27 @@ export class RefundPaymentHandler<TTransaction> {
       payment.refund(command.amount);
       const refundId = this.createId();
       await this.payments.save(payment, transaction);
-      await this.payments.saveRefund({ id: refundId, paymentId: snapshot.id, amount: command.amount, reason: command.reason }, transaction);
+      await this.payments.saveRefund(
+        {
+          id: refundId,
+          paymentId: snapshot.id,
+          amount: command.amount,
+          reason: command.reason,
+        },
+        transaction,
+      );
       const event: DomainEvent<'PaymentRefunded'> = {
         eventId: this.createId(),
         occurredAt: new Date().toISOString(),
         correlationId: command.correlationId,
         version: 1,
         eventType: 'PaymentRefunded',
-        payload: { orderId: snapshot.orderId, userId: snapshot.userId, paymentId: snapshot.id, amount: command.amount },
+        payload: {
+          orderId: snapshot.orderId,
+          userId: snapshot.userId,
+          paymentId: snapshot.id,
+          amount: command.amount,
+        },
       };
       await this.outbox.append(event, transaction);
     });

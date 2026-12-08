@@ -1,4 +1,9 @@
-import type { GatewayFactory, PaymentProcessor, RefundProcessor, SignatureVerifier } from '../../application/ports/gateway';
+import type {
+  GatewayFactory,
+  PaymentProcessor,
+  RefundProcessor,
+  SignatureVerifier,
+} from '../../application/ports/gateway';
 import { VnpayAdapter, VnpaySignatureVerifier } from './vnpay.adapter';
 
 // Abstract Factory: all gateway capabilities share one credential set and adapter.
@@ -11,7 +16,13 @@ export class VnpayFactory implements GatewayFactory {
     this.adapter = new VnpayAdapter(this.verifier, config);
   }
 
-  createProcessor(): PaymentProcessor { return this.adapter; }
-  createRefundProcessor(): RefundProcessor { return this.adapter; }
-  createSignatureVerifier(): SignatureVerifier { return this.verifier; }
+  createProcessor(): PaymentProcessor {
+    return this.adapter;
+  }
+  createRefundProcessor(): RefundProcessor {
+    return this.adapter;
+  }
+  createSignatureVerifier(): SignatureVerifier {
+    return this.verifier;
+  }
 }

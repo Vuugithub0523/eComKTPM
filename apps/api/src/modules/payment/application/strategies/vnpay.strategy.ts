@@ -1,5 +1,9 @@
 import type { GatewayFactory } from '../ports/gateway';
-import type { PaymentRequest, PaymentResult, PaymentStrategy } from '../ports/payment-strategy';
+import type {
+  PaymentRequest,
+  PaymentResult,
+  PaymentStrategy,
+} from '../ports/payment-strategy';
 
 // Strategy: VNPay initiation delegates to its matching abstract gateway family.
 export class VnpayStrategy implements PaymentStrategy {
