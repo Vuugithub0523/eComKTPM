@@ -10,13 +10,18 @@ import { VnpayAdapter } from './infrastructure/gateways/vnpay.adapter';
 import { VnpayFactory } from './infrastructure/gateways/vnpay.factory';
 import { MockMomoFactory } from './infrastructure/gateways/mock-momo.factory';
 import { ProcessVnpayIpnHandler } from './application/commands/process-vnpay-ipn.handler';
+import { RefundPaymentHandler } from './application/commands/refund-payment.handler';
 import { StartPaymentHandler } from './application/commands/start-payment.handler';
+import { PaymentOrderEventsHandler } from './application/consumers/order-events.handler';
+import { PaymentEventsConsumer } from './infrastructure/consumers/payment-events.consumer';
 import { CodStrategy } from './application/strategies/cod.strategy';
 import { VnpayStrategy } from './application/strategies/vnpay.strategy';
 import { MockMomoStrategy } from './application/strategies/mock-momo.strategy';
 import { PaymentStrategyFactory } from './application/strategies/payment-strategy.factory';
 import {
   PAYMENT_EVENT_OUTBOX,
+  PAYMENT_ORDER_EVENTS_HANDLER,
+  PAYMENT_REFUND_HANDLER,
   PAYMENT_REPOSITORY,
   PAYMENT_SANDBOX_TESTING_ENABLED,
   PAYMENT_START_HANDLER,
@@ -131,9 +136,39 @@ function createVnpayFactory(config: ConfigService): VnpayFactory {
         outbox: KnexPaymentEventOutbox,
       ) => new ProcessVnpayIpnHandler(adapter, payments, unitOfWork, outbox),
     },
+    {
+      provide: PAYMENT_REFUND_HANDLER,
+      inject: [
+        VNPAY_ADAPTER,
+        PAYMENT_REPOSITORY,
+        PAYMENT_UNIT_OF_WORK,
+        PAYMENT_EVENT_OUTBOX,
+      ],
+      useFactory: (
+        processor: VnpayAdapter,
+        payments: KnexPaymentRepository,
+        unitOfWork: KnexPaymentUnitOfWork,
+        outbox: KnexPaymentEventOutbox,
+      ) => new RefundPaymentHandler(processor, payments, unitOfWork, outbox),
+    },
+    {
+      provide: PAYMENT_ORDER_EVENTS_HANDLER,
+      inject: [
+        PAYMENT_REPOSITORY,
+        PAYMENT_START_HANDLER,
+        PAYMENT_REFUND_HANDLER,
+      ],
+      useFactory: (
+        payments: KnexPaymentRepository,
+        startPayment: StartPaymentHandler<Knex.Transaction>,
+        refundPayment: RefundPaymentHandler<Knex.Transaction>,
+      ) => new PaymentOrderEventsHandler(payments, startPayment, refundPayment),
+    },
+    PaymentEventsConsumer,
   ],
   exports: [
     PAYMENT_START_HANDLER,
+    PAYMENT_REFUND_HANDLER,
     PAYMENT_REPOSITORY,
     PAYMENT_UNIT_OF_WORK,
     PAYMENT_EVENT_OUTBOX,

@@ -26,6 +26,7 @@ describe('RefundPaymentHandler', () => {
           calls.push('payment');
         },
         findByIdForUpdate: async () => payment,
+        findByOrderId: async () => payment,
         saveRefund: async () => {
           calls.push('refund');
         },

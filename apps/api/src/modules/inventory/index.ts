@@ -15,3 +15,5 @@ export interface InventoryPort<TTransaction = unknown> {
 }
 
 export { InsufficientStockError } from './domain/insufficient-stock.error';
+export { InventoryModule } from './inventory.module';
+export { INVENTORY_PORT } from './inventory.tokens';

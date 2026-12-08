@@ -60,6 +60,7 @@ describe('ProcessVnpayIpnHandler', () => {
           saves += 1;
         },
         findByIdForUpdate: async () => payment,
+        findByOrderId: async () => undefined,
         saveRefund: async () => undefined,
       },
       { execute: async (work) => work({} as never) },
@@ -113,6 +114,7 @@ describe('ProcessVnpayIpnHandler', () => {
       {
         save,
         findByIdForUpdate: async () => payment,
+        findByOrderId: async () => undefined,
         saveRefund: async () => undefined,
       },
       { execute: async (work) => work({} as never) },

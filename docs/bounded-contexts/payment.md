@@ -27,6 +27,14 @@ Khởi tạo và theo dõi giao dịch thanh toán cho đơn hàng; xác thực 
 - Event được ghi vào `payment.outbox` trong cùng transaction với dữ liệu Payment.
 - Event dùng envelope `DomainEvent` hiện có và giữ nguyên hợp đồng đã thống nhất của nhóm.
 
+## Tích hợp Order qua event
+
+- Queue `payment.order-events` nhận `OrderCreated` và `OrderCancelled`; trạng thái xử lý lưu trong `payment.processed_events`.
+- `OrderCreated`: tạo payment một lần cho mỗi `orderId` (COD không gọi cổng; VNPay/MoMo đi qua Strategy tương ứng).
+- `OrderCancelled`: hoàn tiền phần còn lại của payment VNPay đã thu; payment COD hoặc chưa thu bị bỏ qua.
+- Chiều ngược lại, queue `order.payment-events` nhận `PaymentSucceeded` để chuyển đơn `PENDING → CONFIRMED`, và `PaymentFailed` để chuyển `PENDING → CANCELLED` đồng thời giải phóng tồn kho.
+- Hạn chế hiện tại: luồng tạo payment chạy bất đồng bộ nên `redirectUrl` của VNPay/MoMo chưa được trả về client; cần bổ sung phiên thanh toán đồng bộ hoặc endpoint tra cứu ở bước checkout.
+
 ## Tích hợp ngoài
 
 - `VnpayAdapter` chuyển query/IPN theo định dạng VNPay sang kiểu nội bộ; chữ ký được kiểm tra trước khi dữ liệu vào domain.

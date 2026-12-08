@@ -72,6 +72,20 @@ export class KnexPaymentRepository implements PaymentRepository<Knex.Transaction
     return row ? PaymentAggregate.rehydrate(this.toSnapshot(row)) : undefined;
   }
 
+  async findByOrderId(
+    orderId: string,
+    transaction?: Knex.Transaction,
+  ): Promise<PaymentAggregate | undefined> {
+    const query = transaction ?? this.knex;
+    const row = await query
+      .withSchema('payment')
+      .table<PaymentRow>('payments')
+      .where('order_id', orderId)
+      .orderBy('created_at', 'desc')
+      .first();
+    return row ? PaymentAggregate.rehydrate(this.toSnapshot(row)) : undefined;
+  }
+
   async saveRefund(
     refund: Readonly<{
       id: string;

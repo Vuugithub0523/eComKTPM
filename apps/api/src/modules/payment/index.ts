@@ -31,6 +31,7 @@ export { MockMomoFactory } from './infrastructure/gateways/mock-momo.factory';
 export { StartPaymentHandler } from './application/commands/start-payment.handler';
 export type { StartPaymentCommand } from './application/commands/start-payment.handler';
 export { RefundPaymentHandler } from './application/commands/refund-payment.handler';
+export { PaymentOrderEventsHandler } from './application/consumers/order-events.handler';
 export {
   VnpayAdapter,
   VnpaySignatureVerifier,

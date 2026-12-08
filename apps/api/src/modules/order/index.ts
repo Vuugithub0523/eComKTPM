@@ -9,6 +9,7 @@ export type {
   ShippingAddress,
 } from './domain/order.aggregate';
 export type { OrderStatus } from './domain/order-state';
+export { OrderPaymentEventsHandler } from './application/consumers/payment-events.handler';
 export type {
   OrderCancelled,
   OrderConfirmed,

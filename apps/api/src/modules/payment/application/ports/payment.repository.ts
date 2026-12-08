@@ -6,6 +6,10 @@ export interface PaymentRepository<TTransaction> {
     id: string,
     transaction: TTransaction,
   ): Promise<PaymentAggregate | undefined>;
+  findByOrderId(
+    orderId: string,
+    transaction?: TTransaction,
+  ): Promise<PaymentAggregate | undefined>;
   saveRefund(
     refund: Readonly<{
       id: string;

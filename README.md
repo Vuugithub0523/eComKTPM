@@ -63,3 +63,5 @@ Các port ban đầu là type-only generic để chủ module tự khai báo req
 ## Quyết định kiến trúc
 
 Các ADR nằm trong `docs/adr/`: mẫu quyết định, Modular Monolith, transactional outbox/consumer idempotent, schema riêng cho từng module và cưỡng chế ranh giới bằng dependency-cruiser. Khi thay đổi một quyết định đáng kể, thêm ADR mới thay vì sửa lịch sử ADR cũ.
+
+Kế hoạch thiết kế đăng ký/đăng nhập đầy đủ nằm trong `docs/design/auth-identity.md`.

@@ -14,6 +14,7 @@ describe('StartPaymentHandler', () => {
           saved.push(payment);
         },
         findByIdForUpdate: async () => undefined,
+        findByOrderId: async () => undefined,
         saveRefund: async () => undefined,
       },
       { execute: async (work) => work({} as never) },
