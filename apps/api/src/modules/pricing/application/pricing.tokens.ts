@@ -1,0 +1,7 @@
+export const PRICING_PORT = Symbol('PRICING_PORT');
+export const PRICING_REPOSITORY = Symbol('PRICING_REPOSITORY');
+export const PRICING_UNIT_OF_WORK = Symbol('PRICING_UNIT_OF_WORK');
+export const PRICING_CATALOG = Symbol('PRICING_CATALOG');
+export const PRICING_POLICY = Symbol('PRICING_POLICY');
+export const PRICING_EVENT_HANDLER = Symbol('PRICING_EVENT_HANDLER');
+export const PRICING_SHIPPING = Symbol('PRICING_SHIPPING');
