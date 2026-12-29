@@ -36,8 +36,27 @@
 
 ## Giai đoạn 3 — Search
 
-Đang triển khai; sẽ ghi kết quả và commit sau khi hoàn tất kiểm tra giai đoạn.
+- Hoàn tất SearchPort/API từ khóa, lọc category/brand/variant/giá, facet và
+  phân trang cursor; cursor ràng buộc với bộ lọc/sort và backend nguồn.
+- Consumer idempotent chiếu ProductCreated/ProductUpdated/PriceChanged vào
+  schema PostgreSQL `search`; worker đẩy batch sang Elasticsearch `products-v1`
+  và có job quản trị reindex.
+- Redis cache có TTL cấu hình; Circuit Breaker chuyển Search sang PostgreSQL.
+  Payload ES được kiểm tra tường minh; lỗi/cache hỏng có log, không biến thành
+  kết quả rỗng thành công.
+- `InventoryUpdated` và `ProductDeleted` không có contract đã duyệt trong mã
+  hiện tại. Consumer bị tắt mặc định; lọc `inStock` trả 400 khi chưa bật.
+  Payload đề xuất cho tồn kho ghi trong ADR-0008; xóa sản phẩm phụ thuộc ADR-0006.
+- Kiểm tra cuối giai đoạn: API build, lint, ranh giới module, `git diff --check`
+  và Prettier đều đạt; 24 unit tests tập trung cho Cart/Pricing/Search trong
+  9 suites đạt.
+- Chưa chạy kiểm thử đầu-cuối với PostgreSQL/Redis/RabbitMQ/Elasticsearch do
+  máy không có container runtime. Chưa đo p95/500 req/s hay độ trễ đồng bộ
+  Catalog → Search; không có số liệu hiệu năng để báo.
+- Commit: `21d2c08` (projection/fallback), `d8c5227` (Elasticsearch indexer),
+  `8314ac1` (cache/circuit breaker), `9258851` (API/wiring). Nhánh
+  `copilot/catalog-g2-g4`.
 
 ## Giai đoạn 4 — Tính năng mở rộng, UI và bằng chứng kiến trúc
 
-Chưa bắt đầu.
+Đang triển khai.
