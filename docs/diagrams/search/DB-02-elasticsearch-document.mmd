@@ -1,0 +1,28 @@
+%% DB-02 | FR-10/11 | Search read model, versioned projection
+classDiagram
+  class ProductDocument {
+    +productId: uuid
+    +version: integer
+    +isActive: boolean
+    +name: string
+    +category: string
+    +brand: string
+    +mainImage: string
+    +minPrice: number
+    +maxPrice: number
+    +colors: string[]
+    +sizes: string[]
+  }
+  class SearchVariant {
+    +variantId: uuid
+    +color: string
+    +size: string
+    +price: number
+    +availableQuantity: number
+  }
+  class IndexMetadata {
+    +indexName: products-v1
+    +indexedVersion: integer
+  }
+  ProductDocument "1" *-- "*" SearchVariant
+  ProductDocument --> IndexMetadata : synchronized to

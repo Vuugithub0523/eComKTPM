@@ -1,0 +1,17 @@
+%% SQ-02 | FR-06 | CQRS and transactional outbox
+sequenceDiagram
+  actor Admin
+  participant API as CatalogController
+  participant Bus as CommandBus
+  participant Handler as CreateProductHandler
+  participant UOW as CatalogUnitOfWork
+  participant DB as catalog schema
+  participant Outbox as OutboxWriter
+  Admin->>API: POST /catalog/admin/products
+  API->>Bus: CreateProductCommand
+  Bus->>Handler: execute
+  Handler->>UOW: begin transaction
+  Handler->>DB: insert product and variants
+  Handler->>Outbox: append ProductCreated
+  Outbox->>DB: insert outbox row
+  UOW-->>API: commit and return product

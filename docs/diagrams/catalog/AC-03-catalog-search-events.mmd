@@ -1,0 +1,14 @@
+%% AC-03 | FR-05/10 | Outbox, idempotency, eventual consistency
+flowchart LR
+  Catalog[Catalog write]
+  DB[(Catalog data and outbox)]
+  Relay[Outbox relay]
+  Broker[RabbitMQ]
+  Consumer[Search idempotent consumer]
+  Projection[(Search PostgreSQL)]
+  Worker[CursorPageIterator worker]
+  ES[(Elasticsearch)]
+  Inventory[InventoryUpdated proposal]
+  Catalog --> DB --> Relay --> Broker --> Consumer --> Projection
+  Projection --> Worker --> ES
+  Inventory -. disabled until contract approval .-> Broker

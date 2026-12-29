@@ -66,6 +66,7 @@ describe('SearchClientProxy', () => {
       postgres,
       { warn: jest.fn() },
       { failureThreshold: 2, resetTimeoutMs: 1_000 },
+      Date.now,
     );
 
     await proxy.search(request, {

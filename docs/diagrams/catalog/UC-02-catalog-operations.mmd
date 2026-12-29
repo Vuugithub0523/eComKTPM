@@ -1,0 +1,17 @@
+%% UC-02 | FR-05/06/07/08 | Composite and Prototype
+flowchart LR
+  Customer[Customer]
+  Admin[Catalog administrator]
+  Browse[Browse category tree]
+  Detail[View product detail]
+  CRUD[Create update delete product]
+  Clone[Clone product]
+  Bundle[Create product bundle]
+  Outbox[Publish product event]
+  Customer --> Browse --> Detail
+  Admin --> CRUD
+  Admin --> Clone
+  Admin --> Bundle
+  CRUD --> Outbox
+  Clone --> Outbox
+  Bundle --> Outbox

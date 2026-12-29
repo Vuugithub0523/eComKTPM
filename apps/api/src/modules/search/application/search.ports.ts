@@ -41,4 +41,5 @@ export type SearchResult = Readonly<{
 
 export interface SearchPort {
   search(input: SearchRequest): Promise<SearchResult>;
+  iterate(input: SearchRequest): AsyncIterable<SearchItem>;
 }

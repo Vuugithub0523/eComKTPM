@@ -1,0 +1,16 @@
+%% UC-05 | FR-10/12/13 | Cursor iterator and Composite
+flowchart LR
+  Customer[Customer]
+  Search[Search keywords and filters]
+  Facets[Review facets and sort]
+  Cursor[Load next cursor page]
+  Detail[Open Catalog detail]
+  Variant[Choose product variant]
+  Cart[Add or update cart item]
+  Redis[(Cart Redis)]
+  Catalog[CatalogPort validates variant]
+  Customer --> Search --> Facets
+  Facets --> Cursor
+  Facets --> Detail --> Variant --> Cart
+  Cart --> Catalog
+  Cart --> Redis

@@ -132,4 +132,39 @@ describe('calculatePrice', () => {
       ),
     ).toThrow(VoucherNotApplicableError);
   });
+
+  it('checks voucher thresholds after applying the member discount', () => {
+    expect(() =>
+      calculatePrice(
+        {
+          lines: [
+            {
+              variantId: 'variant-1',
+              qty: 1,
+              unitPrice: 300_000,
+              lineTotal: 300_000,
+            },
+          ],
+          memberTier: 2,
+          voucherRules: [
+            {
+              code: 'ORDER295',
+              type: 'ORDER_DISCOUNT',
+              valueType: 'FIXED',
+              value: 1_000,
+              minSubtotal: 295_000,
+              maxDiscount: null,
+              active: true,
+              validFrom: null,
+              validUntil: null,
+            },
+          ],
+          voucherCodes: ['ORDER295'],
+          shippingFee: 0,
+          now: new Date('2026-01-01T00:00:00.000Z'),
+        },
+        DEFAULT_PRICING_POLICY,
+      ),
+    ).toThrow(VoucherNotApplicableError);
+  });
 });

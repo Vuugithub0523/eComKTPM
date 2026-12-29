@@ -3,10 +3,13 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { AuthenticationGuard } from '../../../shared/auth/authentication.guard';
 import {
+  CloneProductCommand,
   CreateCategoryCommand,
+  CreateBundleCommand,
   CreateProductCommand,
   DeleteCategoryCommand,
   DeleteProductCommand,
+  GetBundleQuery,
   UpdateCategoryCommand,
   UpdateProductCommand,
 } from '../application/catalog.commands';
@@ -16,14 +19,16 @@ describe('CatalogController', () => {
   let module: TestingModule;
   let controller: CatalogController;
   let commands: { execute: jest.Mock };
+  let queries: { execute: jest.Mock };
 
   beforeEach(async () => {
     commands = { execute: jest.fn().mockResolvedValue({ ok: true }) };
+    queries = { execute: jest.fn().mockResolvedValue({ ok: true }) };
     module = await Test.createTestingModule({
       controllers: [CatalogController],
       providers: [
         { provide: CommandBus, useValue: commands },
-        { provide: QueryBus, useValue: { execute: jest.fn() } },
+        { provide: QueryBus, useValue: queries },
       ],
     })
       .overrideGuard(AuthenticationGuard)
@@ -99,6 +104,58 @@ describe('CatalogController', () => {
         categoryId: 'category-1',
         brand: 'Brand',
         variants: [{ sku: 'TEE-S', name: 'Small', price: '10' }],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(commands.execute).not.toHaveBeenCalled();
+  });
+
+  it('exposes product clone and bundle operations through the API', async () => {
+    const product = {
+      name: 'Bundle',
+      categoryId: 'category-1',
+      brand: 'Brand',
+      variants: [{ sku: 'BUNDLE', name: 'Bundle', price: 25 }],
+    };
+    const components = [
+      { variantId: 'variant-1', quantity: 1 },
+      { variantId: 'variant-2', quantity: 2 },
+    ];
+
+    await controller.cloneProduct('product-1', 'clone-correlation');
+    await controller.createBundle(
+      { product, components },
+      'bundle-correlation',
+    );
+    await controller.getBundle('bundle-1');
+
+    expect(commands.execute.mock.calls[0][0]).toBeInstanceOf(
+      CloneProductCommand,
+    );
+    expect(commands.execute.mock.calls[0][0]).toMatchObject({
+      productId: 'product-1',
+      correlationId: 'clone-correlation',
+    });
+    expect(commands.execute.mock.calls[1][0]).toBeInstanceOf(
+      CreateBundleCommand,
+    );
+    expect(commands.execute.mock.calls[1][0]).toMatchObject({
+      product,
+      components,
+      correlationId: 'bundle-correlation',
+    });
+    expect(queries.execute).toHaveBeenCalledWith(expect.any(GetBundleQuery));
+  });
+
+  it('rejects bundle components with non-positive quantities', async () => {
+    await expect(
+      controller.createBundle({
+        product: {
+          name: 'Bundle',
+          categoryId: 'category-1',
+          brand: 'Brand',
+          variants: [{ sku: 'BUNDLE', name: 'Bundle', price: 25 }],
+        },
+        components: [{ variantId: 'variant-1', quantity: 0 }],
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(commands.execute).not.toHaveBeenCalled();

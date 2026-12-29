@@ -94,3 +94,27 @@ Tài liệu này ghi lại các mặc định triển khai có thể đổi mà 
 - **Lý do:** không sửa module A/B/D và không tự đổi contract sự kiện.
 - **Đổi lại:** nhóm có thể duyệt event mới hoặc mở rộng Port trong một thay đổi
   tương thích ngược.
+
+## Patterns trong mã
+
+- **Composite — `CategoryNode`, `CatalogBundle`:** biểu diễn cây danh mục và
+  bộ sản phẩm như cấu trúc có thể duyệt qua một API thống nhất. Tách riêng
+  từng loại sẽ làm lặp thao tác duyệt/render; đánh đổi là phải dựng cây từ các
+  hàng phẳng và tải component của bundle.
+- **Decorator — `BasePrice`, `MemberDiscountDecorator`, `VoucherDecorator`,
+  `ShippingFeeDecorator`:** áp dụng tuần tự chính sách giá mà không dồn thêm
+  nhánh điều kiện vào một hàm lớn. Đánh đổi là có nhiều lớp và phải kiểm thử
+  thứ tự áp dụng.
+- **Proxy — `CachingCatalogProxy`, `SearchClientProxy`:** giảm truy vấn
+  Catalog lặp lại và bảo vệ Search bằng circuit breaker/fallback. Gọi thẳng
+  repository đơn giản hơn nhưng không có cache/fallback; đổi lại cache giá có
+  cửa sổ cũ tối đa 60 giây nếu Redis không nhận invalidation.
+- **Flyweight — `AttributePool`:** tái sử dụng chuỗi brand/color/size đã chuẩn
+  hóa thay vì giữ nhiều bản sao. Đánh đổi là pool có giới hạn và không thay
+  thế dữ liệu chuẩn hóa trong PostgreSQL.
+- **Prototype — `cloneProduct`:** nhân bản cấu hình sản phẩm trong khi cấp ID,
+  SKU và timestamp mới. Tạo sản phẩm mới bằng cách chép field ở controller dễ
+  bỏ sót invariant; đổi lại cần giữ logic clone đồng bộ khi aggregate đổi.
+- **Iterator — `CursorPageIterator`:** duyệt các trang Search và batch reindex
+  theo cursor, không tải tất cả vào bộ nhớ hoặc tự lặp cursor ở mỗi caller.
+  Đánh đổi là iterator có state và sẽ báo lỗi nếu backend không tiến cursor.

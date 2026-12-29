@@ -1,0 +1,18 @@
+%% AR-06 | FR-10/11 | SearchClientProxy and eventual consistency
+flowchart LR
+  Catalog[Catalog]
+  Outbox[Outbox and relay]
+  Events[Versioned product events]
+  Consumer[Idempotent consumer]
+  PG[(Search PostgreSQL projection)]
+  Worker[CursorPageIterator reindex worker]
+  ES[(Elasticsearch products-v1)]
+  API[Search API]
+  Proxy[SearchClientProxy circuit breaker]
+  Cache[(Redis result cache)]
+  Catalog --> Outbox --> Events --> Consumer --> PG
+  PG --> Worker --> ES
+  API --> Cache
+  API --> Proxy
+  Proxy --> ES
+  Proxy --> PG

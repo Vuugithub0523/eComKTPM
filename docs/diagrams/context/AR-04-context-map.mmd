@@ -1,0 +1,28 @@
+%% AR-04 | Whole-team context map | CQRS and versioned events
+flowchart LR
+  Web[Storefront]
+  Identity[Identity]
+  Catalog[Catalog]
+  Cart[Cart]
+  Search[Search]
+  Pricing[Pricing]
+  Shipping[Shipping]
+  Order[Order]
+  Inventory[Inventory]
+  Payment[Payment]
+  Broker[RabbitMQ]
+  Notice[Notification]
+  Web --> Identity
+  Web --> Catalog
+  Web --> Search
+  Web --> Cart
+  Order --> Pricing
+  Pricing --> Catalog
+  Pricing --> Shipping
+  Order --> Inventory
+  Order --> Payment
+  Catalog --> Broker
+  Inventory --> Broker
+  Broker --> Search
+  Broker --> Pricing
+  Broker --> Notice

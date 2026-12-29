@@ -8,6 +8,7 @@ import type {
 } from '../domain/search-query';
 import {
   SEARCH_CIRCUIT_BREAKER,
+  SEARCH_CLOCK,
   SEARCH_ELASTICSEARCH,
   SEARCH_REPOSITORY,
 } from './search.tokens';
@@ -37,7 +38,8 @@ export class SearchClientProxy {
     private readonly logger: Pick<StructuredLogger, 'warn'>,
     @Inject(SEARCH_CIRCUIT_BREAKER)
     private readonly policy: SearchCircuitBreakerPolicy,
-    private readonly now: () => number = Date.now,
+    @Inject(SEARCH_CLOCK)
+    private readonly now: () => number,
   ) {
     if (
       !Number.isSafeInteger(policy.failureThreshold) ||

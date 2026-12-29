@@ -1,0 +1,20 @@
+%% AR-03 | FR-05/06/07/08 | Composite, Flyweight, Prototype, Proxy
+flowchart LR
+  Admin[Admin]
+  API[Catalog API]
+  CQRS[Commands and queries]
+  Product[Product and Variant]
+  Category[CategoryNode tree]
+  Bundle[CatalogBundle components]
+  DB[(catalog schema)]
+  Outbox[(catalog outbox)]
+  Relay[Outbox relay]
+  Consumers[Search and Inventory]
+  Admin --> API --> CQRS
+  CQRS --> Product
+  CQRS --> Category
+  CQRS --> Bundle
+  Product --> DB
+  Category --> DB
+  Bundle --> DB
+  CQRS --> Outbox --> Relay --> Consumers

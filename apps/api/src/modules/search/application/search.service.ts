@@ -2,7 +2,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import type { RedisClientType } from 'redis';
 import { StructuredLogger } from '../../../shared/logger/structured-logger';
-import type { SearchPort, SearchRequest, SearchResult } from './search.ports';
+import type {
+  SearchItem,
+  SearchPort,
+  SearchRequest,
+  SearchResult,
+} from './search.ports';
 import {
   SEARCH_CACHE_TTL_SECONDS,
   SEARCH_INVENTORY_EVENTS_ENABLED,
@@ -16,6 +21,7 @@ import {
 import { SearchClientProxy } from './search-client.proxy';
 import { SearchIndexingWorker } from '../infrastructure/search-indexing.worker';
 import { InvalidSearchRequestError } from './search.errors';
+import { CursorPageIterator } from '../domain/cursor-page-iterator';
 
 export type SearchCacheClient = Pick<RedisClientType, 'get' | 'set'>;
 export type SearchReindexOperations = Pick<
@@ -65,6 +71,16 @@ export class SearchService implements SearchPort {
     };
     await this.writeCache(cacheKey, response);
     return response;
+  }
+
+  iterate(input: SearchRequest): AsyncIterable<SearchItem> {
+    return new CursorPageIterator(async (cursor) => {
+      const page = await this.search({
+        ...input,
+        ...(cursor !== undefined ? { cursor } : {}),
+      });
+      return { items: page.items, nextCursor: page.nextCursor };
+    }, input.cursor);
   }
 
   requestReindex(): Promise<number> {

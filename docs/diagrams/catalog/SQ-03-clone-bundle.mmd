@@ -1,0 +1,19 @@
+%% SQ-03 | FR-07/08 | Prototype and Composite
+sequenceDiagram
+  actor Admin
+  participant API as CatalogController
+  participant Bus as CommandBus
+  participant Handler as Clone or bundle handler
+  participant Catalog as CatalogPort
+  participant DB as catalog schema
+  participant Outbox as OutboxWriter
+  Admin->>API: POST clone or create bundle
+  API->>Bus: CloneProductCommand or CreateBundleCommand
+  Bus->>Handler: execute
+  opt Create bundle
+    Handler->>Catalog: validate component variant IDs
+    Catalog-->>Handler: available variants
+  end
+  Handler->>DB: persist product and components
+  Handler->>Outbox: append ProductCreated in transaction
+  Outbox-->>API: return cloned product or bundle

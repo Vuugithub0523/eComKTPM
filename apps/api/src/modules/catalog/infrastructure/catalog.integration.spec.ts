@@ -100,6 +100,7 @@ describe('Catalog persistence and transactional outbox', () => {
     const update = new UpdateProductHandler(
       repository,
       unitOfWork,
+      { invalidateVariantIds: jest.fn().mockResolvedValue(undefined) },
       outbox,
       randomUUID,
       () => new Date('2026-01-02T00:00:00.000Z'),
@@ -120,6 +121,7 @@ describe('Catalog persistence and transactional outbox', () => {
     const deleteProduct = new DeleteProductHandler(
       repository,
       unitOfWork,
+      { invalidateVariantIds: jest.fn().mockResolvedValue(undefined) },
       () => new Date('2026-01-03T00:00:00.000Z'),
     );
     await deleteProduct.execute(new DeleteProductCommand(product.id));

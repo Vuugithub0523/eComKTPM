@@ -1,0 +1,40 @@
+%% DB-01 | FR-05/12/14/15 | Schema-per-module, no cross-schema foreign keys
+erDiagram
+  CATALOG_CATEGORIES {
+    uuid id PK
+    uuid parent_id
+    string name
+    string slug
+  }
+  CATALOG_PRODUCTS {
+    uuid id PK
+    uuid category_id
+    string product_type
+    int version
+    datetime deleted_at
+  }
+  CATALOG_VARIANTS {
+    uuid id PK
+    uuid product_id FK
+    string sku
+    bigint price
+  }
+  CATALOG_BUNDLE_COMPONENTS {
+    uuid bundle_product_id
+    uuid component_variant_id
+    int quantity
+  }
+  CART_REDIS {
+    string owner_key PK
+    string variant_id
+    int quantity
+  }
+  PRICING_VOUCHERS {
+    string code PK
+    string type
+    bigint value
+    boolean active
+  }
+  CATALOG_CATEGORIES ||--o{ CATALOG_PRODUCTS : category
+  CATALOG_PRODUCTS ||--o{ CATALOG_VARIANTS : owns
+  CATALOG_PRODUCTS ||--o{ CATALOG_BUNDLE_COMPONENTS : contains

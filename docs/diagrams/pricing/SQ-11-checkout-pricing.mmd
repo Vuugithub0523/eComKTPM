@@ -1,0 +1,19 @@
+%% SQ-11 | FR-14 | PricingPort and Catalog source of truth
+sequenceDiagram
+  actor Customer
+  participant Web as Storefront
+  participant Cart as Cart API
+  participant Order as Order
+  participant Pricing as PricingPort
+  participant Catalog as CatalogPort
+  participant Shipping as ShippingPort
+  Customer->>Web: proceed to checkout
+  Web->>Cart: read variant IDs and quantities
+  Web->>Order: place order request
+  Order->>Pricing: calculate quote
+  Pricing->>Catalog: get current variant prices
+  Catalog-->>Pricing: current prices
+  Pricing->>Shipping: quote fee for merchandise total
+  Shipping-->>Pricing: shipping fee
+  Pricing-->>Order: final breakdown
+  Order-->>Customer: persist/display price snapshot

@@ -46,3 +46,19 @@ Shipping adapter when that module exports its contract.
 The existing Order aggregate stores subtotal, discount, and total but has no
 separate shipping fields. The quote exposes shipping fee/discount separately;
 persisting those fields requires a coordinated Order contract change.
+
+## Bounded Context Canvas
+
+- **Domain:** authoritative checkout quote calculation and voucher rules.
+- **Core concepts:** member tier, `VoucherRule`, `PriceBreakdown`, shipping
+  quote.
+- **Commands:** create/update voucher; order creation may reserve voucher types.
+- **Queries:** calculate a quote from current Catalog prices and Shipping fee.
+- **Upstream:** Catalog price port, member-tier events, Order events, and
+  Shipping port.
+- **Downstream:** Order calls `PricingPort`; the storefront uses the quote
+  endpoint for display.
+- **Consistency:** quotes read Catalog synchronously; tier and order
+  projections are event-driven and versioned.
+- **Policies:** apply base price, member discount, voucher, then shipping;
+  never use Search prices for checkout.

@@ -1,0 +1,25 @@
+%% SQ-08 | FR-10/11 | Proxy and CursorPageIterator
+sequenceDiagram
+  actor Client
+  participant API as SearchController
+  participant Service as SearchService
+  participant Redis as Redis cache
+  participant Proxy as SearchClientProxy
+  participant ES as Elasticsearch
+  participant PG as Search PostgreSQL
+  Client->>API: GET /search with cursor
+  API->>Service: search request
+  Service->>Redis: get cached page
+  alt cache miss
+    Service->>Proxy: query selected source
+    Proxy->>ES: search keyset page
+    alt Elasticsearch failure
+      Proxy->>PG: fallback page
+      PG-->>Proxy: result and nextAfter
+    else Elasticsearch success
+      ES-->>Proxy: result and nextAfter
+    end
+    Proxy-->>Service: page and source
+    Service->>Redis: cache page
+  end
+  Service-->>Client: items, facets, nextCursor

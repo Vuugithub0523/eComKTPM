@@ -10,6 +10,7 @@ import type {
   SearchVariant,
 } from '../domain/product-document';
 import type { NormalizedSearchRequest } from '../domain/search-query';
+import type { CursorPage } from '../domain/cursor-page-iterator';
 
 const schema = 'search';
 const productVectorSql =
@@ -263,7 +264,10 @@ export class PostgresSearchRepository implements SearchRepository {
     };
   }
 
-  async getPendingDocuments(limit: number): Promise<ProductDocument[]> {
+  async getPendingDocumentsPage(
+    limit: number,
+    afterProductId?: string,
+  ): Promise<CursorPage<ProductDocument>> {
     const rows = (await this.knex.raw(
       `SELECT d.product_id, d.version, d.is_active, d.name, d.category, d.brand,
               d.main_image, d.min_price, d.max_price,
@@ -283,11 +287,14 @@ export class PostgresSearchRepository implements SearchRepository {
               ), '[]'::jsonb) AS variants
        FROM search.product_documents d
        WHERE d.indexed_version < d.version
-       ORDER BY d.updated_at ASC, d.product_id ASC
+         AND (?::uuid IS NULL OR d.product_id > ?::uuid)
+       ORDER BY d.product_id ASC
        LIMIT ?`,
-      [limit],
+      [afterProductId ?? null, afterProductId ?? null, limit + 1],
     )) as { rows: PendingDocumentRow[] };
-    return rows.rows.map((row) => ({
+    const hasMore = rows.rows.length > limit;
+    const pageRows = rows.rows.slice(0, limit);
+    const items = pageRows.map((row) => ({
       productId: row.product_id,
       version: Number(row.version),
       isActive: row.is_active,
@@ -301,6 +308,10 @@ export class PostgresSearchRepository implements SearchRepository {
       sizes: row.sizes ?? [],
       variants: parseVariants(row.variants),
     }));
+    return {
+      items,
+      nextCursor: hasMore ? (pageRows.at(-1)?.product_id ?? null) : null,
+    };
   }
 
   async markIndexed(productId: string, version: number): Promise<void> {

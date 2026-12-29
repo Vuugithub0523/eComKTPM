@@ -15,6 +15,10 @@ export interface CatalogPort {
   getVariants(ids: string[]): Promise<VariantView[]>;
 }
 
+export interface CatalogVariantCache {
+  invalidateVariantIds(ids: readonly string[]): Promise<void>;
+}
+
 export interface CatalogRepository<TTransaction> {
   findProduct(
     productId: string,

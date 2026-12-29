@@ -1,24 +1,33 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { fetchMe, getAccessToken, logout, type AuthUser } from '@/lib/auth';
+import {
+  apiFetch,
+  fetchMe,
+  getAccessToken,
+  logout,
+  type AuthUser,
+} from '@/lib/auth';
+import type { CatalogProduct } from '@/lib/storefront';
+import { ProductArtwork } from './components/product-artwork';
+import { ProductCard } from './components/product-card';
+import { SiteNav } from './components/site-nav';
 
 export default function HomePage() {
-  const [apiStatus, setApiStatus] = useState('Đang kiểm tra API...');
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [products, setProducts] = useState<CatalogProduct[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [productError, setProductError] = useState<string | null>(null);
 
   useEffect(() => {
-    const baseUrl =
-      process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:3001';
-    fetch(`${baseUrl}/health`)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`API health returned ${response.status}`);
-        }
-        return response.json() as Promise<{ status: string }>;
-      })
-      .then((health) => setApiStatus(`API: ${health.status}`))
-      .catch(() => setApiStatus('Không thể kết nối API'));
+    void apiFetch<CatalogProduct[]>('/catalog/products?limit=8')
+      .then(setProducts)
+      .catch((caught: unknown) =>
+        setProductError(
+          caught instanceof Error ? caught.message : 'Không tải được sản phẩm.',
+        ),
+      )
+      .finally(() => setLoadingProducts(false));
   }, []);
 
   useEffect(() => {
@@ -36,35 +45,85 @@ export default function HomePage() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl p-8">
-      <h1 className="text-3xl font-semibold">eCom KTPM</h1>
-      <p className="mt-4">Khung hệ thống thương mại điện tử.</p>
-      <p className="mt-2" role="status">
-        {apiStatus}
-      </p>
-      {user ? (
-        <div className="mt-6 flex items-center gap-4">
-          <span>
-            Xin chào <strong>{user.email}</strong>
-          </span>
-          <button
-            className="rounded border px-3 py-1 text-sm"
-            type="button"
-            onClick={handleLogout}
-          >
-            Đăng xuất
-          </button>
+    <main className="store-page">
+      <SiteNav />
+      <section className="home-hero">
+        <div className="home-hero__copy">
+          <p className="eyebrow">NÉT STUDIO — MẶC ĐIỀU HỢP MÌNH</p>
+          <h1>
+            Ít hơn,
+            <br />
+            <em>chất hơn.</em>
+          </h1>
+          <p className="home-hero__description">
+            Những món đồ dễ sống cùng mỗi ngày. Chọn phom dáng, chất liệu và màu
+            sắc theo cách của bạn.
+          </p>
+          <div className="hero-actions">
+            <a className="button-primary" href="/catalog">
+              Khám phá sản phẩm <span aria-hidden="true">&nbsp;↗</span>
+            </a>
+            <a className="button-secondary" href="/search">
+              Tìm theo ý bạn
+            </a>
+          </div>
+          <div className="home-hero__footer">
+            <span>Thiết kế cho mỗi ngày</span>
+            {user ? (
+              <span>
+                Xin chào, {user.email}{' '}
+                <button type="button" onClick={handleLogout}>
+                  Đăng xuất
+                </button>
+              </span>
+            ) : (
+              <a href="/login">Đăng nhập / Đăng ký</a>
+            )}
+          </div>
         </div>
-      ) : (
-        <div className="mt-6 flex gap-4">
-          <a className="inline-block underline" href="/login">
-            Đăng nhập
-          </a>
-          <a className="inline-block underline" href="/register">
-            Đăng ký
+        <div className="home-hero__visual">
+          <span className="home-hero__visual-note">FORM STUDY / 001</span>
+          <ProductArtwork index={0} />
+        </div>
+      </section>
+
+      <section className="section-block" aria-labelledby="featured-title">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">CHỌN LỌC CHO BẠN</p>
+            <h2 id="featured-title">Đang được yêu thích</h2>
+          </div>
+          <a className="section-heading__link" href="/catalog">
+            Xem tất cả <span aria-hidden="true">↗</span>
           </a>
         </div>
-      )}
+        {productError ? (
+          <p className="catalog-error" role="alert">
+            {productError}
+          </p>
+        ) : loadingProducts ? (
+          <div className="product-grid" aria-label="Đang tải sản phẩm">
+            {Array.from({ length: 4 }, (_, index) => (
+              <div className="product-skeleton" key={index} />
+            ))}
+          </div>
+        ) : products.length > 0 ? (
+          <div className="product-grid">
+            {products.slice(0, 4).map((product, index) => (
+              <ProductCard key={product.id} product={product} index={index} />
+            ))}
+          </div>
+        ) : (
+          <div className="empty-state">
+            <p className="eyebrow">ĐANG CẬP NHẬT</p>
+            <h2>Sản phẩm mới sẽ sớm có mặt.</h2>
+            <p>Trong lúc chờ, bạn có thể khám phá danh mục hoặc tìm kiếm.</p>
+            <a className="button-secondary" href="/catalog">
+              Xem danh mục
+            </a>
+          </div>
+        )}
+      </section>
     </main>
   );
 }

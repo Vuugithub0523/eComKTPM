@@ -1,4 +1,5 @@
 import {
+  cloneProduct,
   createProduct,
   InvalidCatalogProductError,
   updateProduct,
@@ -93,5 +94,33 @@ describe('Catalog product aggregate', () => {
         () => 'variant-2',
       ),
     ).toThrow(InvalidCatalogProductError);
+  });
+
+  it('clones a product with fresh identities and version metadata', () => {
+    const source = createProduct(
+      'product-1',
+      {
+        name: 'Tee',
+        categoryId: 'category-1',
+        brand: 'Brand',
+        variants: [{ sku: 'TEE-S', name: 'Small', price: 10 }],
+      },
+      now,
+      () => 'variant-1',
+    );
+
+    const clone = cloneProduct(
+      { ...source, version: 4 },
+      'product-2',
+      new Date('2026-01-02T00:00:00.000Z'),
+      () => 'variant-2',
+    );
+
+    expect(clone).toMatchObject({
+      id: 'product-2',
+      version: 1,
+      createdAt: new Date('2026-01-02T00:00:00.000Z'),
+      variants: [{ variantId: 'variant-2', sku: 'TEE-S-COPY-variant-2' }],
+    });
   });
 });

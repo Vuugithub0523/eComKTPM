@@ -1,0 +1,34 @@
+%% CL-06 | FR-05/07/08 | Composite, Flyweight, Prototype
+classDiagram
+  class CategoryNode {
+    +id
+    +parentId
+    +children
+  }
+  class Product {
+    +id
+    +version
+    +productType
+    +clone()
+  }
+  class Variant {
+    +variantId
+    +sku
+    +price
+  }
+  class CatalogBundle {
+    +product
+    +components
+  }
+  class BundleComponent {
+    +variantId
+    +quantity
+  }
+  class AttributePool {
+    +intern(kind, value)
+  }
+  CategoryNode "1" o-- "*" CategoryNode
+  Product "1" *-- "*" Variant
+  CatalogBundle "1" *-- "*" BundleComponent
+  Product --> AttributePool : brand
+  Variant --> AttributePool : color and size

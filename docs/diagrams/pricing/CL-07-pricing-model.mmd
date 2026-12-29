@@ -1,0 +1,31 @@
+%% CL-07 | FR-14/15 | Decorator
+classDiagram
+  class PriceComponent {
+    <<interface>>
+    +calculate()
+  }
+  class BasePrice
+  class MemberDiscountDecorator
+  class VoucherDecorator
+  class ShippingFeeDecorator
+  class VoucherRule {
+    +code
+    +type
+    +value
+  }
+  class PricingPort {
+    +calculate()
+  }
+  class ShippingPort {
+    +quote()
+  }
+  PriceComponent <|.. BasePrice
+  PriceComponent <|.. MemberDiscountDecorator
+  PriceComponent <|.. VoucherDecorator
+  PriceComponent <|.. ShippingFeeDecorator
+  MemberDiscountDecorator o--> PriceComponent : wraps
+  VoucherDecorator o--> PriceComponent : wraps
+  ShippingFeeDecorator o--> PriceComponent : wraps
+  VoucherDecorator --> VoucherRule
+  PricingPort --> PriceComponent
+  PricingPort --> ShippingPort

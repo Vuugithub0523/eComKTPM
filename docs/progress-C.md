@@ -59,4 +59,37 @@
 
 ## Giai đoạn 4 — Tính năng mở rộng, UI và bằng chứng kiến trúc
 
-Đang triển khai.
+Đã hoàn tất triển khai; còn ghi rõ giới hạn kiểm chứng dưới đây.
+
+- Catalog: đã đăng ký clone/create-bundle/read-bundle handlers và mở các route
+  tương ứng; Redis caching proxy có TTL và invalidation sau update/delete.
+- Pricing: calculator dùng chuỗi Decorator `BasePrice` → member discount →
+  voucher → shipping; có test cho thứ tự áp dụng ngưỡng voucher.
+- Search: thêm `CursorPageIterator` cho API iteration và worker reindex; đọc
+  trang PostgreSQL theo keyset cursor.
+- UI: có trang catalog/chi tiết, tìm kiếm, giỏ khách/đăng nhập, merge giỏ sau
+  đăng nhập và các trang quản trị sản phẩm/voucher.
+- Sau phản hồi về giao diện và catalog trống, đã làm mới storefront theo hướng
+  editorial/responsive (trang chủ, catalog, tìm kiếm, chi tiết và product card
+  dùng chung), thêm minh họa SVG cục bộ và lệnh `pnpm seed:demo` tạo dữ liệu qua
+  Catalog command/query handlers. Compose hiện có 6 danh mục, 12 sản phẩm demo;
+  chạy seed lại xác nhận tạo 0 sản phẩm mới và nhận diện đủ 12 sản phẩm đã có.
+  Đây là dữ liệu demo, chưa phải bộ benchmark 2.000 sản phẩm trong quyết định
+  kiến trúc và chưa có ảnh sản phẩm thật.
+- Tài liệu: bổ sung canvas bounded-context, rationale các pattern, ADR-0009
+  đến ADR-0011 và 14 nguồn sơ đồ Mermaid cùng SVG render.
+- Smoke Compose ban đầu phát hiện lỗi CHECK constraint trong migration bundle
+  và Nest cố inject tham số clock dạng function của Search. Đã sửa migration
+  bằng constraint SQL có tên tường minh và khai báo clock qua DI token.
+- Xác minh cuối: API/web production build, toàn workspace unit tests (41
+  suites / 120 tests), API E2E (2 suites / 9 tests), lint, module boundaries,
+  `git diff --check` và Prettier cho các source/docs thuộc thay đổi đều đạt.
+- Compose hiện chạy healthy cho API, web, PostgreSQL, Redis, RabbitMQ,
+  Elasticsearch và notification service; HTTP `/health` API và trang web đều
+  trả 200. Migration đã chạy trên PostgreSQL của Compose.
+- `pnpm format:check` toàn repo còn báo ba tệp ngoài thay đổi này:
+  `apps/api/src/modules/catalog/domain/product.ts`,
+  `apps/api/src/modules/catalog/infrastructure/catalog.repository.ts` và
+  prompt do người dùng cung cấp; không chỉnh các tệp đó ngoài phạm vi.
+- Chưa chạy Testcontainers integration suite hoặc benchmark tải/độ trễ; không
+  có số liệu để khẳng định đạt 500 req/s hay SLA đồng bộ.

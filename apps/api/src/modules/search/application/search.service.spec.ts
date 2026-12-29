@@ -100,6 +100,36 @@ describe('SearchService', () => {
     expect(proxy.search).not.toHaveBeenCalled();
   });
 
+  it('iterates API results through subsequent cursor pages', async () => {
+    const redis: jest.Mocked<SearchCacheClient> = {
+      get: jest.fn().mockResolvedValue(null),
+      set: jest.fn().mockResolvedValue('OK'),
+    };
+    const proxy: jest.Mocked<SearchQueryOperations> = {
+      search: jest
+        .fn()
+        .mockResolvedValueOnce({ page, source: 'postgres' })
+        .mockResolvedValueOnce({
+          page: { ...page, items: [], nextAfter: null },
+          source: 'postgres',
+        }),
+    };
+    const indexing: jest.Mocked<SearchReindexOperations> = {
+      requestFullReindex: jest.fn(),
+    };
+    const service = new SearchService(redis, proxy, indexing, 60, false, {
+      warn: jest.fn(),
+    });
+    const items = [];
+
+    for await (const item of service.iterate({ q: 'Desk' })) {
+      items.push(item);
+    }
+
+    expect(items).toEqual(page.items);
+    expect(proxy.search).toHaveBeenCalledTimes(2);
+  });
+
   it('rejects availability filtering while its event contract is disabled', async () => {
     const redis: jest.Mocked<SearchCacheClient> = {
       get: jest.fn().mockResolvedValue(null),

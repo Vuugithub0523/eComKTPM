@@ -20,10 +20,167 @@ export type PriceCalculatorInput = Readonly<{
   now: Date;
 }>;
 
+interface PriceComponent {
+  calculate(): PriceBreakdown;
+}
+
+class BasePrice implements PriceComponent {
+  constructor(
+    private readonly input: PriceCalculatorInput,
+    private readonly policy: PricingPolicy,
+  ) {}
+
+  calculate(): PriceBreakdown {
+    const lines = this.input.lines.map((line) => ({
+      ...line,
+      lineTotal: money(line.qty * line.unitPrice),
+    }));
+    const subtotal = money(
+      lines.reduce((sum, line) => sum + line.lineTotal, 0),
+    );
+    return {
+      currency: this.policy.currency,
+      lines,
+      subtotal,
+      discount: 0,
+      total: subtotal,
+      shippingFee: 0,
+      shippingDiscount: 0,
+      memberTier: this.input.memberTier,
+      appliedVoucherCodes: [],
+    };
+  }
+}
+
+class MemberDiscountDecorator implements PriceComponent {
+  constructor(
+    private readonly component: PriceComponent,
+    private readonly policy: PricingPolicy,
+    private readonly memberTier: MemberTier,
+  ) {}
+
+  calculate(): PriceBreakdown {
+    const price = this.component.calculate();
+    const discount = money(
+      (price.subtotal * this.policy.memberDiscountPercent[this.memberTier]) /
+        100,
+    );
+    return {
+      ...price,
+      discount,
+      total: Math.max(0, price.subtotal - discount),
+    };
+  }
+}
+
+class VoucherDecorator implements PriceComponent {
+  constructor(
+    private readonly component: PriceComponent,
+    private readonly input: PriceCalculatorInput,
+  ) {}
+
+  calculate(): PriceBreakdown {
+    const price = this.component.calculate();
+    const afterMemberDiscount = Math.max(0, price.subtotal - price.discount);
+    let orderDiscount = 0;
+    let shippingDiscount = 0;
+    const appliedVoucherCodes: string[] = [];
+    const voucherTypes = new Set<string>();
+    const voucherByCode = new Map(
+      this.input.voucherRules.map((voucher) => [
+        voucher.code.toUpperCase(),
+        voucher,
+      ]),
+    );
+
+    for (const rawCode of this.input.voucherCodes) {
+      const code = rawCode.trim().toUpperCase();
+      const voucher = voucherByCode.get(code);
+      if (!voucher) {
+        throw new VoucherNotFoundError(`Voucher ${code} was not found`);
+      }
+      if (
+        !voucher.active ||
+        (voucher.validFrom !== null &&
+          this.input.now < new Date(voucher.validFrom)) ||
+        (voucher.validUntil !== null &&
+          this.input.now > new Date(voucher.validUntil)) ||
+        afterMemberDiscount < voucher.minSubtotal ||
+        voucherTypes.has(voucher.type)
+      ) {
+        throw new VoucherNotApplicableError(
+          `Voucher ${code} is not applicable to this quote`,
+        );
+      }
+      voucherTypes.add(voucher.type);
+      const base =
+        voucher.type === 'ORDER_DISCOUNT'
+          ? afterMemberDiscount
+          : this.input.shippingFee;
+      const amount =
+        voucher.valueType === 'PERCENT'
+          ? money((base * voucher.value) / 100)
+          : money(voucher.value);
+      const capped =
+        voucher.maxDiscount === null
+          ? amount
+          : Math.min(amount, voucher.maxDiscount);
+      if (voucher.type === 'ORDER_DISCOUNT') {
+        orderDiscount = Math.min(afterMemberDiscount, capped);
+      } else {
+        shippingDiscount = capped;
+      }
+      appliedVoucherCodes.push(code);
+    }
+
+    shippingDiscount = Math.min(this.input.shippingFee, shippingDiscount);
+    return {
+      ...price,
+      discount: money(price.discount + orderDiscount),
+      total: Math.max(0, afterMemberDiscount - orderDiscount),
+      shippingDiscount,
+      appliedVoucherCodes,
+    };
+  }
+}
+
+class ShippingFeeDecorator implements PriceComponent {
+  constructor(
+    private readonly component: PriceComponent,
+    private readonly shippingFee: number,
+  ) {}
+
+  calculate(): PriceBreakdown {
+    const price = this.component.calculate();
+    return {
+      ...price,
+      shippingFee: this.shippingFee,
+      total: money(
+        price.total + this.shippingFee - (price.shippingDiscount ?? 0),
+      ),
+    };
+  }
+}
+
 export function calculatePrice(
   input: PriceCalculatorInput,
   policy: PricingPolicy,
 ): PriceBreakdown {
+  validateInput(input);
+  return new ShippingFeeDecorator(
+    new VoucherDecorator(
+      new MemberDiscountDecorator(
+        new BasePrice(input, policy),
+        policy,
+        input.memberTier,
+      ),
+      input,
+    ),
+    input.shippingFee,
+  ).calculate();
+}
+
+function validateInput(input: PriceCalculatorInput): void {
   if (
     !Number.isInteger(input.memberTier) ||
     input.memberTier < 0 ||
@@ -59,82 +216,6 @@ export function calculatePrice(
       'At most two distinct vouchers may be applied',
     );
   }
-
-  const lines = input.lines.map((line) => ({
-    ...line,
-    lineTotal: money(line.qty * line.unitPrice),
-  }));
-  const subtotal = money(lines.reduce((sum, line) => sum + line.lineTotal, 0));
-  const memberDiscount = money(
-    (subtotal * policy.memberDiscountPercent[input.memberTier]) / 100,
-  );
-  const afterMemberDiscount = Math.max(0, subtotal - memberDiscount);
-
-  let orderDiscount = 0;
-  let shippingDiscount = 0;
-  const appliedVoucherCodes: string[] = [];
-  const voucherTypes = new Set<string>();
-  const voucherByCode = new Map(
-    input.voucherRules.map((voucher) => [voucher.code.toUpperCase(), voucher]),
-  );
-  for (const rawCode of input.voucherCodes) {
-    const code = rawCode.trim().toUpperCase();
-    const voucher = voucherByCode.get(code);
-    if (!voucher) {
-      throw new VoucherNotFoundError(`Voucher ${code} was not found`);
-    }
-    if (
-      !voucher.active ||
-      (voucher.validFrom !== null && input.now < new Date(voucher.validFrom)) ||
-      (voucher.validUntil !== null &&
-        input.now > new Date(voucher.validUntil)) ||
-      afterMemberDiscount < voucher.minSubtotal ||
-      voucherTypes.has(voucher.type)
-    ) {
-      throw new VoucherNotApplicableError(
-        `Voucher ${code} is not applicable to this quote`,
-      );
-    }
-    voucherTypes.add(voucher.type);
-    const base =
-      voucher.type === 'ORDER_DISCOUNT'
-        ? afterMemberDiscount
-        : input.shippingFee;
-    const amount =
-      voucher.valueType === 'PERCENT'
-        ? money((base * voucher.value) / 100)
-        : money(voucher.value);
-    const capped =
-      voucher.maxDiscount === null
-        ? amount
-        : Math.min(amount, voucher.maxDiscount);
-    if (voucher.type === 'ORDER_DISCOUNT') {
-      orderDiscount = Math.min(afterMemberDiscount, capped);
-    } else {
-      shippingDiscount = capped;
-    }
-    appliedVoucherCodes.push(code);
-  }
-
-  const shippingFee = input.shippingFee;
-  shippingDiscount = Math.min(shippingFee, shippingDiscount);
-  const discount = money(memberDiscount + orderDiscount);
-  const total = money(
-    Math.max(0, afterMemberDiscount - orderDiscount) +
-      shippingFee -
-      shippingDiscount,
-  );
-  return {
-    currency: policy.currency,
-    lines,
-    subtotal,
-    discount,
-    total,
-    shippingFee,
-    shippingDiscount,
-    memberTier: input.memberTier,
-    appliedVoucherCodes,
-  };
 }
 
 function money(value: number): number {

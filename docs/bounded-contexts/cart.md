@@ -28,3 +28,18 @@ authentication and consumes the guest cart after validating its variants.
 - `POST /cart/merge` merges that guest cart into the authenticated user's cart.
 
 See `CART_TTL_SECONDS` in `.env.example`; the default is 30 days.
+
+## Bounded Context Canvas
+
+- **Domain:** selected Catalog variants and quantities, owned by a user or
+  opaque guest identifier.
+- **Core concepts:** `CartOwner`, `CartItem`, `CartSnapshot`.
+- **Commands:** add, set quantity, remove, clear, and merge guest cart.
+- **Queries:** read the current user's or guest's cart.
+- **Upstream:** Catalog validates variant identity through `CatalogPort`;
+  Identity supplies the authenticated owner.
+- **Downstream:** storefront and checkout read the Cart port; Pricing obtains
+  prices independently rather than trusting Cart.
+- **Consistency:** Redis scripts make add and guest merge atomic.
+- **Policies:** Redis owns cart state; price and stock are not persisted in the
+  cart.

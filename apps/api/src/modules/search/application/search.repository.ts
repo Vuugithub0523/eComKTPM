@@ -5,6 +5,7 @@ import type {
   SearchVariant,
 } from '../domain/product-document';
 import type { NormalizedSearchRequest } from '../domain/search-query';
+import type { CursorPage } from '../domain/cursor-page-iterator';
 
 export type CatalogProductProjection = Readonly<{
   productId: string;
@@ -58,7 +59,10 @@ export interface SearchRepository {
     request: NormalizedSearchRequest,
     after: readonly (number | string)[] | undefined,
   ): Promise<SearchPage>;
-  getPendingDocuments(limit: number): Promise<ProductDocument[]>;
+  getPendingDocumentsPage(
+    limit: number,
+    afterProductId?: string,
+  ): Promise<CursorPage<ProductDocument>>;
   markIndexed(productId: string, version: number): Promise<void>;
   requestReindex(): Promise<number>;
 }

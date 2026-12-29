@@ -12,6 +12,7 @@ import {
   SEARCH_REPOSITORY,
 } from '../application/search.tokens';
 import type { ElasticsearchSearchClient } from './elasticsearch-search.client';
+import { CursorPageIterator } from '../domain/cursor-page-iterator';
 
 @Injectable()
 export class SearchIndexingWorker implements OnModuleInit, OnModuleDestroy {
@@ -64,8 +65,10 @@ export class SearchIndexingWorker implements OnModuleInit, OnModuleDestroy {
         await this.elasticsearch.ensureIndex();
         this.indexReady = true;
       }
-      const documents = await this.repository.getPendingDocuments(100);
-      for (const document of documents) {
+      const documents = new CursorPageIterator((cursor) =>
+        this.repository.getPendingDocumentsPage(100, cursor),
+      );
+      for await (const document of documents) {
         await this.elasticsearch.indexDocument(document);
         await this.repository.markIndexed(document.productId, document.version);
       }

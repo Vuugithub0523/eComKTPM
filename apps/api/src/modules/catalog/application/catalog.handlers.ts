@@ -23,6 +23,7 @@ import type {
   CatalogEventOutbox,
   CatalogPort,
   CatalogRepository,
+  CatalogVariantCache,
   CatalogUnitOfWork,
 } from './catalog.ports';
 import {
@@ -32,6 +33,7 @@ import {
   CATALOG_ID_GENERATOR,
   CATALOG_REPOSITORY,
   CATALOG_UNIT_OF_WORK,
+  CATALOG_VARIANT_CACHE,
 } from './catalog.tokens';
 import {
   CreateCategoryCommand,
@@ -40,6 +42,7 @@ import {
   CreateProductCommand,
   DeleteCategoryCommand,
   DeleteProductCommand,
+  GetBundleQuery,
   GetProductQuery,
   ListCategoriesQuery,
   ListProductsQuery,
@@ -137,7 +140,6 @@ export class CreateProductHandler {
       return product;
     });
   }
-
 }
 
 @Injectable()
@@ -176,7 +178,12 @@ export class CloneProductHandler {
           `Category ${source.categoryId} was not found`,
         );
       }
-      const clone = cloneProduct(source, this.createId(), this.now(), this.createId);
+      const clone = cloneProduct(
+        source,
+        this.createId(),
+        this.now(),
+        this.createId,
+      );
       await this.products.insertProduct(clone, transaction);
       if (clone.productType === 'BUNDLE') {
         const components = await this.products.listBundleComponents(
@@ -230,11 +237,7 @@ export class CreateBundleHandler {
     const availableVariants = await this.catalog.getVariants(
       command.components.map((component) => component.variantId),
     );
-    const bundle = createBundle(
-      product,
-      command.components,
-      availableVariants,
-    );
+    const bundle = createBundle(product, command.components, availableVariants);
     return this.unitOfWork.execute(async (transaction) => {
       const category = await this.products.findCategory(
         product.categoryId,
@@ -273,6 +276,8 @@ export class UpdateProductHandler {
     private readonly products: CatalogRepository<Knex.Transaction>,
     @Inject(CATALOG_UNIT_OF_WORK)
     private readonly unitOfWork: CatalogUnitOfWork<Knex.Transaction>,
+    @Inject(CATALOG_VARIANT_CACHE)
+    private readonly variantCache: CatalogVariantCache,
     @Inject(CATALOG_EVENT_OUTBOX)
     private readonly outbox: CatalogEventOutbox<Knex.Transaction>,
     @Inject(CATALOG_ID_GENERATOR)
@@ -281,7 +286,7 @@ export class UpdateProductHandler {
   ) {}
 
   async execute(command: UpdateProductCommand) {
-    return this.unitOfWork.execute(async (transaction) => {
+    const result = await this.unitOfWork.execute(async (transaction) => {
       const current = await this.products.findProduct(
         command.productId,
         transaction,
@@ -342,8 +347,16 @@ export class UpdateProductHandler {
           );
         }
       }
-      return updated;
+      return {
+        product: updated,
+        variantIds: [
+          ...current.variants.map((variant) => variant.variantId),
+          ...updated.variants.map((variant) => variant.variantId),
+        ],
+      };
     });
+    await this.variantCache.invalidateVariantIds(result.variantIds);
+    return result.product;
   }
 
   private productEvent(
@@ -384,11 +397,13 @@ export class DeleteProductHandler {
     private readonly products: CatalogRepository<Knex.Transaction>,
     @Inject(CATALOG_UNIT_OF_WORK)
     private readonly unitOfWork: CatalogUnitOfWork<Knex.Transaction>,
+    @Inject(CATALOG_VARIANT_CACHE)
+    private readonly variantCache: CatalogVariantCache,
     @Inject(CATALOG_CLOCK) private readonly now: () => Date = () => new Date(),
   ) {}
 
   async execute(command: DeleteProductCommand): Promise<void> {
-    await this.unitOfWork.execute(async (transaction) => {
+    const variantIds = await this.unitOfWork.execute(async (transaction) => {
       const product = await this.products.findProduct(
         command.productId,
         transaction,
@@ -409,7 +424,9 @@ export class DeleteProductHandler {
         },
         transaction,
       );
+      return product.variants.map((variant) => variant.variantId);
     });
+    await this.variantCache.invalidateVariantIds(variantIds);
   }
 }
 
@@ -626,4 +643,3 @@ export class ListCategoriesHandler {
     return this.products.listCategories();
   }
 }
-  GetBundleQuery,

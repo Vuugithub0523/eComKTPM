@@ -5,8 +5,11 @@ const schema = 'catalog';
 export async function up(knex: Knex): Promise<void> {
   await knex.schema.withSchema(schema).alterTable('products', (table) => {
     table.string('product_type', 16).notNullable().defaultTo('PRODUCT');
-    table.check("product_type IN ('PRODUCT', 'BUNDLE')");
   });
+  await knex.raw(
+    `ALTER TABLE ?? ADD CONSTRAINT ?? CHECK (?? IN ('PRODUCT', 'BUNDLE'))`,
+    [`${schema}.products`, 'products_product_type_check', 'product_type'],
+  );
 
   await knex.schema
     .withSchema(schema)

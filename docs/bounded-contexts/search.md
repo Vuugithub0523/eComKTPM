@@ -40,6 +40,27 @@ thay vì trả kết quả không đầy đủ.
 - `POST /search/admin/reindex`: xếp lại toàn bộ projection cho worker đồng bộ;
   cần quyền `catalog:write`.
 - `SearchPort` là API công khai duy nhất cho module gọi Search.
+- `SearchPort.iterate` exposes an async cursor iterator for callers that need
+  to consume successive pages; `CursorPageIterator` is also used by the
+  reindex worker to drain PostgreSQL batches without loading the entire
+  projection into memory.
+
+## Bounded Context Canvas
+
+- **Domain:** product discovery over a rebuildable read model.
+- **Core concepts:** `ProductDocument`, cursor-bound `SearchResult`, facets,
+  and index version.
+- **Commands:** request full reindex; Catalog product/price events update the
+  PostgreSQL projection.
+- **Queries:** keyword, attribute/price filters, facets, sorting, and cursor
+  pages.
+- **Upstream:** Catalog events; Inventory updates remain disabled until its
+  event contract is approved.
+- **Downstream:** storefront and future consumers use `SearchPort`.
+- **Consistency:** projection and Elasticsearch indexing are asynchronous;
+  PostgreSQL is the fallback and recovery source.
+- **Policies:** never use Search as the source for product details or prices;
+  consumers are idempotent and reject older versions.
 
 ## Đánh đổi
 

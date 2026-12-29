@@ -10,6 +10,7 @@ import { SearchClientProxy } from './application/search-client.proxy';
 import { SearchService } from './application/search.service';
 import {
   SEARCH_CACHE_TTL_SECONDS,
+  SEARCH_CLOCK,
   SEARCH_CIRCUIT_BREAKER,
   SEARCH_ELASTICSEARCH,
   SEARCH_INDEXER_POLL_MS,
@@ -47,6 +48,7 @@ function positiveSetting(
     SearchClientProxy,
     SearchService,
     SearchRedisLifecycle,
+    { provide: SEARCH_CLOCK, useValue: Date.now },
     {
       provide: SEARCH_REPOSITORY,
       inject: [KNEX],

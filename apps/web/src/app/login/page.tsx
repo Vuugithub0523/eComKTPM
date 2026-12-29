@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ApiRequestError, login } from '@/lib/auth';
+import { mergeGuestCartAfterLogin } from '@/lib/storefront';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,6 +20,17 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       await login(email, password);
+      try {
+        await mergeGuestCartAfterLogin();
+      } catch (caught) {
+        const message =
+          caught instanceof Error
+            ? caught.message
+            : 'Không thể gộp giỏ hàng khách.';
+        window.sessionStorage.setItem('ecom.cart.mergeError', message);
+        router.push('/cart');
+        return;
+      }
       router.push('/');
     } catch (caught) {
       setError(

@@ -20,10 +20,13 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { AuthenticationGuard } from '../../../shared/auth/authentication.guard';
 import { RequirePermissions } from '../../../shared/auth/require-permissions.decorator';
 import {
+  CloneProductCommand,
   CreateCategoryCommand,
+  CreateBundleCommand,
   CreateProductCommand,
   DeleteCategoryCommand,
   DeleteProductCommand,
+  GetBundleQuery,
   GetProductQuery,
   ListCategoriesQuery,
   ListProductsQuery,
@@ -31,6 +34,7 @@ import {
   UpdateProductCommand,
 } from '../application/catalog.commands';
 import {
+  CatalogBundleNotFoundError,
   CatalogCategoryInUseError,
   CatalogCategoryNotFoundError,
   CatalogProductNotFoundError,
@@ -39,6 +43,10 @@ import {
   buildCategoryTree,
   InvalidCatalogCategoryError,
 } from '../domain/category-node';
+import {
+  InvalidCatalogBundleError,
+  type BundleComponentInput,
+} from '../domain/bundle';
 import {
   InvalidCatalogProductError,
   type CatalogProductInput,
@@ -79,6 +87,17 @@ export class CatalogController {
   ) {
     try {
       return await this.queries.execute(new GetProductQuery(productId));
+    } catch (error) {
+      this.translate(error);
+    }
+  }
+
+  @Get('products/:id/bundle')
+  async getBundle(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) productId: string,
+  ) {
+    try {
+      return await this.queries.execute(new GetBundleQuery(productId));
     } catch (error) {
       this.translate(error);
     }
@@ -154,6 +173,39 @@ export class CatalogController {
     }
   }
 
+  @Post('admin/products/:id/clone')
+  @UseGuards(AuthenticationGuard)
+  @RequirePermissions('catalog:write')
+  async cloneProduct(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) productId: string,
+    @Headers('x-correlation-id') correlationId?: string,
+  ) {
+    try {
+      return await this.commands.execute(
+        new CloneProductCommand(productId, correlationId),
+      );
+    } catch (error) {
+      this.translate(error);
+    }
+  }
+
+  @Post('admin/bundles')
+  @UseGuards(AuthenticationGuard)
+  @RequirePermissions('catalog:write')
+  async createBundle(
+    @Body() body: unknown,
+    @Headers('x-correlation-id') correlationId?: string,
+  ) {
+    const input = parseBundle(body);
+    try {
+      return await this.commands.execute(
+        new CreateBundleCommand(input.product, input.components, correlationId),
+      );
+    } catch (error) {
+      this.translate(error);
+    }
+  }
+
   @Patch('admin/products/:id')
   @UseGuards(AuthenticationGuard)
   @RequirePermissions('catalog:write')
@@ -195,6 +247,7 @@ export class CatalogController {
   private translate(error: unknown): never {
     if (
       error instanceof InvalidCatalogProductError ||
+      error instanceof InvalidCatalogBundleError ||
       error instanceof InvalidCatalogCategoryError ||
       error instanceof BadRequestException
     ) {
@@ -202,6 +255,7 @@ export class CatalogController {
     }
     if (
       error instanceof CatalogProductNotFoundError ||
+      error instanceof CatalogBundleNotFoundError ||
       error instanceof CatalogCategoryNotFoundError
     ) {
       throw new NotFoundException(error.message);
@@ -322,6 +376,37 @@ function parseVariant(value: unknown): CatalogVariantInput {
     ...(color !== undefined ? { color: color ?? '' } : {}),
     ...(size !== undefined ? { size: size ?? '' } : {}),
     price,
+  };
+}
+
+function parseBundle(body: unknown): {
+  product: CatalogProductInput;
+  components: BundleComponentInput[];
+} {
+  const input = readObject(body);
+  if (!Array.isArray(input.components)) {
+    throw new BadRequestException('components must be an array');
+  }
+  const components = input.components.map((value) => {
+    const component = readObject(value);
+    const quantity = component.quantity;
+    if (
+      typeof quantity !== 'number' ||
+      !Number.isSafeInteger(quantity) ||
+      quantity <= 0
+    ) {
+      throw new BadRequestException(
+        'component quantity must be a positive integer',
+      );
+    }
+    return {
+      variantId: readString(component, 'variantId'),
+      quantity,
+    };
+  });
+  return {
+    product: parseProduct(input.product),
+    components,
   };
 }
 
