@@ -1,17 +1,12 @@
 // Public API for Catalog: export ports and event contracts here.
 
-export type VariantView = Readonly<{
-  variantId: string;
-  productId: string;
-  sku: string;
-  name: string;
-}>;
+export { CatalogModule } from './catalog.module';
+export { CATALOG_PORT } from './application/catalog.tokens';
 
-export interface CatalogPort {
-  getVariants(ids: string[]): Promise<VariantView[]>;
-}
+export type { CatalogPort, VariantView } from './application/catalog.ports';
 
 export type {
   ProductCreated,
   ProductUpdated,
+  PriceChanged,
 } from '../../shared/events/contracts';

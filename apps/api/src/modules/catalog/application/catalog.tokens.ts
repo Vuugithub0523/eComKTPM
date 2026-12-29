@@ -1,0 +1,6 @@
+export const CATALOG_REPOSITORY = Symbol('CATALOG_REPOSITORY');
+export const CATALOG_PORT = Symbol('CATALOG_PORT');
+export const CATALOG_UNIT_OF_WORK = Symbol('CATALOG_UNIT_OF_WORK');
+export const CATALOG_EVENT_OUTBOX = Symbol('CATALOG_EVENT_OUTBOX');
+export const CATALOG_ID_GENERATOR = Symbol('CATALOG_ID_GENERATOR');
+export const CATALOG_CLOCK = Symbol('CATALOG_CLOCK');

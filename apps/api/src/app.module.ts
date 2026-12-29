@@ -8,6 +8,7 @@ import { LoggerModule } from './shared/logger/logger.module';
 import { OutboxRelayWorker } from './shared/messaging/outbox/outbox-relay-worker';
 import { RabbitMessagingModule } from './shared/messaging/outbox/rabbit-messaging.module';
 import { HealthController } from './health.controller';
+import { CatalogModule } from './modules/catalog';
 import { IdentityModule } from './modules/identity/identity.module';
 import { OrderModule } from './modules/order/order.module';
 import { PaymentModule } from './modules/payment/payment.module';
@@ -20,6 +21,7 @@ import { PaymentModule } from './modules/payment/payment.module';
     DatabaseModule,
     LoggerModule,
     RabbitMessagingModule,
+    CatalogModule,
     IdentityModule,
     OrderModule,
     PaymentModule,
