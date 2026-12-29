@@ -35,10 +35,14 @@ export class KnexCatalogRepository
 {
   constructor(private readonly knex: Knex) {}
 
-  async getVariants(
-    ids: string[],
-  ): Promise<
-    { variantId: string; productId: string; sku: string; name: string }[]
+  async getVariants(ids: string[]): Promise<
+    {
+      variantId: string;
+      productId: string;
+      sku: string;
+      name: string;
+      price: number;
+    }[]
   > {
     if (ids.length === 0) {
       return [];
@@ -52,6 +56,7 @@ export class KnexCatalogRepository
         'variants.product_id',
         'variants.sku',
         'variants.name',
+        'variants.price',
       )
       .whereIn('variants.id', ids)
       .whereNull('products.deleted_at');
@@ -60,6 +65,7 @@ export class KnexCatalogRepository
       productId: row.product_id as string,
       sku: row.sku as string,
       name: row.name as string,
+      price: Number(row.price),
     }));
   }
 

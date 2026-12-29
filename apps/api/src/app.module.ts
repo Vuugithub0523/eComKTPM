@@ -13,6 +13,7 @@ import { CatalogModule } from './modules/catalog';
 import { IdentityModule } from './modules/identity/identity.module';
 import { OrderModule } from './modules/order/order.module';
 import { PaymentModule } from './modules/payment/payment.module';
+import { PricingModule } from './modules/pricing';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { PaymentModule } from './modules/payment/payment.module';
     RabbitMessagingModule,
     CartModule,
     CatalogModule,
+    PricingModule,
     IdentityModule,
     OrderModule,
     PaymentModule,

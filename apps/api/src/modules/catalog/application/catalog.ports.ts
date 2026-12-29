@@ -7,6 +7,7 @@ export type VariantView = Readonly<{
   productId: string;
   sku: string;
   name: string;
+  price: number;
 }>;
 
 export interface CatalogPort {
