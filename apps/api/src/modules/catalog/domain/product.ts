@@ -1,3 +1,7 @@
+import { catalogAttributePool } from './attribute-pool';
+
+export type CatalogProductType = 'PRODUCT' | 'BUNDLE';
+
 export type CatalogVariantInput = Readonly<{
   variantId?: string;
   sku: string;
@@ -27,6 +31,7 @@ export type CatalogVariant = Readonly<{
 
 export type CatalogProduct = Readonly<{
   id: string;
+  productType: CatalogProductType;
   name: string;
   description: string | null;
   categoryId: string;
@@ -51,10 +56,11 @@ export function createProduct(
   validateProductFields(input);
   return {
     id,
+    productType: 'PRODUCT',
     name: input.name.trim(),
     description: input.description?.trim() || null,
     categoryId: input.categoryId,
-    brand: input.brand.trim(),
+    brand: catalogAttributePool.intern('brand', input.brand),
     mainImage: input.mainImage?.trim() || null,
     variants,
     version: 1,
@@ -87,11 +93,42 @@ export function updateProduct(
     name: merged.name.trim(),
     description: merged.description?.trim() || null,
     categoryId: merged.categoryId,
-    brand: merged.brand.trim(),
+    brand: catalogAttributePool.intern('brand', merged.brand),
     mainImage: merged.mainImage?.trim() || null,
     variants,
     version: current.version + 1,
     updatedAt: now,
+  };
+}
+
+export function cloneProduct(
+  source: CatalogProduct,
+  newProductId: string,
+  now: Date,
+  createId: () => string,
+): CatalogProduct {
+  if (source.deletedAt) {
+    throw new InvalidCatalogProductError(
+      'A deleted product cannot be used as a clone prototype',
+    );
+  }
+  const variants = source.variants.map((variant) => {
+    const variantId = createId();
+    const suffix = `-COPY-${variantId}`;
+    return {
+      ...variant,
+      variantId,
+      sku: `${variant.sku.slice(0, 120 - suffix.length)}${suffix}`,
+    };
+  });
+  return {
+    ...source,
+    id: newProductId,
+    version: 1,
+    variants,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
   };
 }
 
@@ -138,9 +175,14 @@ function validateVariants(
       variantId: variant.variantId ?? createId(),
       sku,
       name: variant.name.trim(),
-      color: variant.color?.trim() || null,
-      size: variant.size?.trim() || null,
+      color: variant.color
+        ? catalogAttributePool.intern('color', variant.color)
+        : null,
+      size: variant.size
+        ? catalogAttributePool.intern('size', variant.size)
+        : null,
       price: variant.price,
     };
   });
 }
+

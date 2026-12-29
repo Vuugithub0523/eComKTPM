@@ -5,19 +5,29 @@ import type { Knex } from 'knex';
 import type { DomainEvent } from '../../../shared/events/domain-event';
 import type { CatalogCategory } from '../domain/category-node';
 import { InvalidCatalogCategoryError } from '../domain/category-node';
-import { createProduct, updateProduct } from '../domain/product';
+import { createBundle } from '../domain/bundle';
+import type { BundleComponent } from '../domain/bundle';
 import {
+  cloneProduct,
+  createProduct,
+  updateProduct,
+  type CatalogProduct,
+} from '../domain/product';
+import {
+  CatalogBundleNotFoundError,
   CatalogCategoryInUseError,
   CatalogCategoryNotFoundError,
   CatalogProductNotFoundError,
 } from './catalog.errors';
 import type {
   CatalogEventOutbox,
+  CatalogPort,
   CatalogRepository,
   CatalogUnitOfWork,
 } from './catalog.ports';
 import {
   CATALOG_CLOCK,
+  CATALOG_PORT,
   CATALOG_EVENT_OUTBOX,
   CATALOG_ID_GENERATOR,
   CATALOG_REPOSITORY,
@@ -25,6 +35,8 @@ import {
 } from './catalog.tokens';
 import {
   CreateCategoryCommand,
+  CloneProductCommand,
+  CreateBundleCommand,
   CreateProductCommand,
   DeleteCategoryCommand,
   DeleteProductCommand,
@@ -49,6 +61,35 @@ type ProductEventPayload = Readonly<{
   }>[];
   mainImage: string | null;
 }>;
+
+function productCreatedEvent(
+  product: CatalogProduct,
+  category: string,
+  createId: () => string,
+  correlationId?: string,
+): DomainEvent<'ProductCreated', ProductEventPayload> {
+  return {
+    eventId: createId(),
+    occurredAt: product.createdAt.toISOString(),
+    correlationId: correlationId ?? createId(),
+    version: product.version,
+    eventType: 'ProductCreated',
+    payload: {
+      productId: product.id,
+      version: product.version,
+      name: product.name,
+      category,
+      brand: product.brand,
+      variants: product.variants.map(({ variantId, color, size, price }) => ({
+        variantId,
+        color,
+        size,
+        price,
+      })),
+      mainImage: product.mainImage,
+    },
+  };
+}
 
 @Injectable()
 @CommandHandler(CreateProductCommand)
@@ -85,10 +126,10 @@ export class CreateProductHandler {
       }
       await this.products.insertProduct(product, transaction);
       await this.outbox.append(
-        this.productEvent(
-          'ProductCreated',
+        productCreatedEvent(
           product,
           category.name,
+          this.createId,
           command.correlationId,
         ),
         transaction,
@@ -97,33 +138,130 @@ export class CreateProductHandler {
     });
   }
 
-  private productEvent(
-    eventType: 'ProductCreated',
-    product: ReturnType<typeof createProduct>,
-    category: string,
-    correlationId?: string,
-  ): DomainEvent<'ProductCreated', ProductEventPayload> {
-    return {
-      eventId: this.createId(),
-      occurredAt: product.createdAt.toISOString(),
-      correlationId: correlationId ?? this.createId(),
-      version: product.version,
-      eventType,
-      payload: {
-        productId: product.id,
-        version: product.version,
-        name: product.name,
-        category,
-        brand: product.brand,
-        variants: product.variants.map(({ variantId, color, size, price }) => ({
-          variantId,
-          color,
-          size,
-          price,
-        })),
-        mainImage: product.mainImage,
-      },
-    };
+}
+
+@Injectable()
+@CommandHandler(CloneProductCommand)
+export class CloneProductHandler {
+  constructor(
+    @Inject(CATALOG_REPOSITORY)
+    private readonly products: CatalogRepository<Knex.Transaction>,
+    @Inject(CATALOG_UNIT_OF_WORK)
+    private readonly unitOfWork: CatalogUnitOfWork<Knex.Transaction>,
+    @Inject(CATALOG_EVENT_OUTBOX)
+    private readonly outbox: CatalogEventOutbox<Knex.Transaction>,
+    @Inject(CATALOG_ID_GENERATOR)
+    private readonly createId: () => string = randomUUID,
+    @Inject(CATALOG_CLOCK) private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  async execute(command: CloneProductCommand) {
+    return this.unitOfWork.execute(async (transaction) => {
+      const source = await this.products.findProduct(
+        command.productId,
+        transaction,
+        true,
+      );
+      if (!source || source.deletedAt) {
+        throw new CatalogProductNotFoundError(
+          `Product ${command.productId} was not found`,
+        );
+      }
+      const category = await this.products.findCategory(
+        source.categoryId,
+        transaction,
+      );
+      if (!category) {
+        throw new CatalogCategoryNotFoundError(
+          `Category ${source.categoryId} was not found`,
+        );
+      }
+      const clone = cloneProduct(source, this.createId(), this.now(), this.createId);
+      await this.products.insertProduct(clone, transaction);
+      if (clone.productType === 'BUNDLE') {
+        const components = await this.products.listBundleComponents(
+          source.id,
+          transaction,
+        );
+        await this.products.insertBundleComponents(
+          clone.id,
+          components,
+          transaction,
+        );
+      }
+      await this.outbox.append(
+        productCreatedEvent(
+          clone,
+          category.name,
+          this.createId,
+          command.correlationId,
+        ),
+        transaction,
+      );
+      return clone;
+    });
+  }
+}
+
+@Injectable()
+@CommandHandler(CreateBundleCommand)
+export class CreateBundleHandler {
+  constructor(
+    @Inject(CATALOG_REPOSITORY)
+    private readonly products: CatalogRepository<Knex.Transaction>,
+    @Inject(CATALOG_PORT) private readonly catalog: CatalogPort,
+    @Inject(CATALOG_UNIT_OF_WORK)
+    private readonly unitOfWork: CatalogUnitOfWork<Knex.Transaction>,
+    @Inject(CATALOG_EVENT_OUTBOX)
+    private readonly outbox: CatalogEventOutbox<Knex.Transaction>,
+    @Inject(CATALOG_ID_GENERATOR)
+    private readonly createId: () => string = randomUUID,
+    @Inject(CATALOG_CLOCK) private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  async execute(command: CreateBundleCommand) {
+    const now = this.now();
+    const product = createProduct(
+      this.createId(),
+      command.product,
+      now,
+      this.createId,
+    );
+    const availableVariants = await this.catalog.getVariants(
+      command.components.map((component) => component.variantId),
+    );
+    const bundle = createBundle(
+      product,
+      command.components,
+      availableVariants,
+    );
+    return this.unitOfWork.execute(async (transaction) => {
+      const category = await this.products.findCategory(
+        product.categoryId,
+        transaction,
+      );
+      if (!category) {
+        throw new CatalogCategoryNotFoundError(
+          `Category ${product.categoryId} was not found`,
+        );
+      }
+      await this.products.insertProduct(bundle.product, transaction);
+      await this.products.insertBundleComponents(
+        bundle.product.id,
+        bundle.components,
+        transaction,
+      );
+      await this.outbox.append(
+        productCreatedEvent(
+          bundle.product,
+          category.name,
+          this.createId,
+          command.correlationId,
+        ),
+        transaction,
+      );
+      return bundle;
+    });
   }
 }
 
@@ -434,6 +572,32 @@ export class GetProductHandler {
 }
 
 @Injectable()
+@QueryHandler(GetBundleQuery)
+export class GetBundleHandler {
+  constructor(
+    @Inject(CATALOG_REPOSITORY)
+    private readonly products: CatalogRepository<Knex.Transaction>,
+  ) {}
+
+  async execute(query: GetBundleQuery) {
+    const product = await this.products.findProduct(query.productId);
+    if (!product || product.deletedAt) {
+      throw new CatalogProductNotFoundError(
+        `Product ${query.productId} was not found`,
+      );
+    }
+    if (product.productType !== 'BUNDLE') {
+      throw new CatalogBundleNotFoundError(
+        `Product ${query.productId} is not a bundle`,
+      );
+    }
+    const components: BundleComponent[] =
+      await this.products.listBundleComponents(product.id);
+    return { product, components };
+  }
+}
+
+@Injectable()
 @QueryHandler(ListProductsQuery)
 export class ListProductsHandler {
   constructor(
@@ -462,3 +626,4 @@ export class ListCategoriesHandler {
     return this.products.listCategories();
   }
 }
+  GetBundleQuery,

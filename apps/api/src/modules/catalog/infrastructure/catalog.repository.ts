@@ -4,12 +4,15 @@ import type {
   CatalogRepository,
 } from '../application/catalog.ports';
 import type { CatalogCategory } from '../domain/category-node';
+import type { BundleComponent } from '../domain/bundle';
 import type { CatalogProduct, CatalogVariant } from '../domain/product';
+import type { CatalogProductType } from '../domain/product';
 
 const schema = 'catalog';
 
 type ProductRow = {
   id: string;
+  product_type: CatalogProductType;
   name: string;
   description: string | null;
   category_id: string;
@@ -69,6 +72,49 @@ export class KnexCatalogRepository
     }));
   }
 
+  async insertBundleComponents(
+    bundleProductId: string,
+    components: readonly BundleComponent[],
+    transaction: Knex.Transaction,
+  ): Promise<void> {
+    await transaction
+      .withSchema(schema)
+      .table('bundle_components')
+      .insert(
+        components.map((component) => ({
+          bundle_product_id: bundleProductId,
+          component_variant_id: component.variantId,
+          quantity: component.quantity,
+        })),
+      );
+  }
+
+  async listBundleComponents(
+    bundleProductId: string,
+    transaction?: Knex.Transaction,
+  ): Promise<BundleComponent[]> {
+    const rows = await (transaction ?? this.knex)
+      .withSchema(schema)
+      .table('bundle_components')
+      .join(
+        'variants',
+        'variants.id',
+        'bundle_components.component_variant_id',
+      )
+      .select(
+        'bundle_components.component_variant_id as variant_id',
+        'variants.product_id',
+        'bundle_components.quantity',
+      )
+      .where({ bundle_product_id: bundleProductId })
+      .orderBy('bundle_components.component_variant_id', 'asc');
+    return rows.map((row) => ({
+      variantId: row.variant_id as string,
+      productId: row.product_id as string,
+      quantity: Number(row.quantity),
+    }));
+  }
+
   async findProduct(
     productId: string,
     transaction?: Knex.Transaction,
@@ -120,6 +166,7 @@ export class KnexCatalogRepository
   ): Promise<void> {
     await transaction.withSchema(schema).table('products').insert({
       id: product.id,
+      product_type: product.productType,
       name: product.name,
       description: product.description,
       category_id: product.categoryId,
@@ -288,6 +335,7 @@ export class KnexCatalogRepository
       [];
     return {
       id: row.id,
+      productType: row.product_type,
       name: row.name,
       description: row.description,
       categoryId: row.category_id,

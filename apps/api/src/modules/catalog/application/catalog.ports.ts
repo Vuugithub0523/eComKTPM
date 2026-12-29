@@ -1,5 +1,6 @@
 import type { DomainEvent } from '../../../shared/events/domain-event';
 import type { CatalogCategory } from '../domain/category-node';
+import type { BundleComponent } from '../domain/bundle';
 import type { CatalogProduct } from '../domain/product';
 
 export type VariantView = Readonly<{
@@ -37,6 +38,15 @@ export interface CatalogRepository<TTransaction> {
     product: CatalogProduct,
     transaction: TTransaction,
   ): Promise<void>;
+  insertBundleComponents(
+    bundleProductId: string,
+    components: readonly BundleComponent[],
+    transaction: TTransaction,
+  ): Promise<void>;
+  listBundleComponents(
+    bundleProductId: string,
+    transaction?: TTransaction,
+  ): Promise<BundleComponent[]>;
   findCategory(
     categoryId: string,
     transaction?: TTransaction,

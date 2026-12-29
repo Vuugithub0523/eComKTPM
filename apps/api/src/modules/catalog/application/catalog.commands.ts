@@ -2,10 +2,26 @@ import type {
   CatalogProductInput,
   CatalogVariantInput,
 } from '../domain/product';
+import type { BundleComponentInput } from '../domain/bundle';
 
 export class CreateProductCommand {
   constructor(
     readonly input: CatalogProductInput,
+    readonly correlationId?: string,
+  ) {}
+}
+
+export class CloneProductCommand {
+  constructor(
+    readonly productId: string,
+    readonly correlationId?: string,
+  ) {}
+}
+
+export class CreateBundleCommand {
+  constructor(
+    readonly product: CatalogProductInput,
+    readonly components: readonly BundleComponentInput[],
     readonly correlationId?: string,
   ) {}
 }
@@ -47,6 +63,10 @@ export class DeleteCategoryCommand {
 }
 
 export class GetProductQuery {
+  constructor(readonly productId: string) {}
+}
+
+export class GetBundleQuery {
   constructor(readonly productId: string) {}
 }
 
