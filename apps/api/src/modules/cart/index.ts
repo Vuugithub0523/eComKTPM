@@ -1,4 +1,6 @@
 // Public API for Cart: export ports and event contracts here.
-import type { ModulePort } from '../../shared/modules/module-port';
 
-export type CartPort<TRequest, TResult> = ModulePort<TRequest, TResult>;
+export { CART_PORT } from './application/cart.tokens';
+export type { CartPort } from './application/cart.ports';
+export { CartModule } from './cart.module';
+export type { CartItem, CartOwner, CartSnapshot } from './domain/cart';
