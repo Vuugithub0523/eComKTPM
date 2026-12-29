@@ -14,6 +14,7 @@ import { IdentityModule } from './modules/identity/identity.module';
 import { OrderModule } from './modules/order/order.module';
 import { PaymentModule } from './modules/payment/payment.module';
 import { PricingModule } from './modules/pricing';
+import { SearchModule } from './modules/search';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { PricingModule } from './modules/pricing';
     CartModule,
     CatalogModule,
     PricingModule,
+    SearchModule,
     IdentityModule,
     OrderModule,
     PaymentModule,

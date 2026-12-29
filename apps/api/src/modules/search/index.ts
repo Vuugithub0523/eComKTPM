@@ -1,4 +1,10 @@
-// Public API for Search: export ports and event contracts here.
-import type { ModulePort } from '../../shared/modules/module-port';
-
-export type SearchPort<TRequest, TResult> = ModulePort<TRequest, TResult>;
+// Public API for Search: only the request/result contract and module token.
+export { SEARCH_PORT } from './application/search.tokens';
+export { SearchModule } from './search.module';
+export type {
+  SearchFacet,
+  SearchItem,
+  SearchPort,
+  SearchRequest,
+  SearchResult,
+} from './application/search.ports';

@@ -59,11 +59,31 @@ Tài liệu này ghi lại các mặc định triển khai có thể đổi mà 
 
 - **Vấn đề:** Search là read model bất đồng bộ và cấu hình triển khai có thể
   thiếu Elasticsearch.
-- **Chọn:** Postgres là fallback; Elasticsearch dùng để tìm kiếm thường ngày.
-  Circuit breaker mở thì bỏ qua Elasticsearch và trả truy vấn Postgres.
+- **Chọn:** sự kiện Catalog cập nhật projection trong schema `search`;
+  Elasticsearch index `products-v1` được đồng bộ nền từ projection đó. Search
+  dùng Postgres khi Elasticsearch lỗi hoặc circuit breaker mở.
+- **Cursor:** dùng keyset ổn định theo score/giá/tên và ID; cursor gắn với bộ
+  lọc/sort và nguồn kết quả, không nhận offset.
+- **Cache:** kết quả tìm kiếm đặt trong Redis 60 giây mặc định; lỗi cache được
+  ghi log và truy vấn nguồn vẫn tiếp tục.
+- **Circuit breaker:** mở sau 3 lỗi liên tiếp, thử lại sau 10 giây; giá trị,
+  timeout Elasticsearch 1.200 ms, TTL cache và chu kỳ index 1.000 ms có thể đổi
+  qua `.env`.
 - **Lý do:** đáp ứng fallback mà không làm Catalog phụ thuộc Search.
 - **Đổi lại:** ngưỡng circuit breaker, timeout và thời hạn cache đặt trong
   cấu hình; cần đo lại độ trễ khi thay đổi.
+- **Giới hạn dữ liệu:** event sản phẩm hiện không chứa mô tả, SKU hoặc ID danh
+  mục; Search lập chỉ mục tên, thương hiệu, tên danh mục, biến thể/giá và ảnh.
+  Trang chi tiết vẫn phải đọc Catalog, không dùng Elasticsearch làm nguồn giá.
+- **Xóa mềm:** `ProductDeleted` chưa được công bố. Consumer Search có thể bật
+  bằng `SEARCH_PRODUCT_DELETED_EVENTS_ENABLED` sau khi nhóm duyệt ADR-0006;
+  mặc định tắt. Cho tới lúc đó sản phẩm đã xóa mềm có thể còn trong kết quả.
+- **Tồn kho:** `InventoryUpdated` chưa có payload trong shared contracts.
+  Consumer có cấu hình tắt mặc định; payload đề xuất nằm ở ADR-0008 và cần
+  Inventory/nhóm xác nhận trước khi bật.
+- **Reindex:** job quản trị đánh dấu các tài liệu PostgreSQL cần đồng bộ lại
+  sang Elasticsearch; PostgreSQL Search projection vẫn được phục hồi bằng
+  replay event nếu chính projection bị mất.
 
 ## Event và phụ thuộc ngoài phần C
 
