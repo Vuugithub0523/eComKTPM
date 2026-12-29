@@ -17,11 +17,26 @@
 
 ## Giai đoạn 2 — Cart và Pricing
 
-Chưa bắt đầu.
+- Hoàn tất Cart Redis hash, TTL cấu hình, CRUD cho tài khoản/guest, kiểm tra
+  variant qua `CatalogPort` và merge guest-cart atomically.
+- Hoàn tất PricingPort, tier discount, voucher hai loại, CRUD quản trị voucher,
+  hold TTL, projection idempotent cho các event đã có và ShippingPort adapter
+  cấu hình tạm.
+- Không đổi payload event và chưa phát `VoucherIssued`; đã ghi ADR đề xuất.
+- Làm tròn subtotal trước khi hỏi Shipping để khớp quy tắc làm tròn của
+  calculator.
+- Kiểm tra sau thay đổi mới nhất: API build, lint, ranh giới module và 11 unit
+  tests trong 4 suites đều đạt; `git diff --check` sạch.
+- Prettier kiểm tra Cart/Pricing và các tệp Catalog liên quan: đạt.
+- Chưa có container runtime để chạy kiểm thử Redis/PostgreSQL/RabbitMQ đầu-cuối;
+  `OrderCreated` hiện không mang voucher code nên reservation chỉ tự hết hạn
+  nếu event không có field tương thích.
+- Commit: `ab9bbb5` (Cart), `2c15d16`, `9afecbb`, `2b0f027`, `81f61af`
+  (Pricing). Nhánh `copilot/catalog-g2-g4`.
 
 ## Giai đoạn 3 — Search
 
-Chưa bắt đầu.
+Đang triển khai; sẽ ghi kết quả và commit sau khi hoàn tất kiểm tra giai đoạn.
 
 ## Giai đoạn 4 — Tính năng mở rộng, UI và bằng chứng kiến trúc
 

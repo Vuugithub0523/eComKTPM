@@ -18,18 +18,38 @@ Tài liệu này ghi lại các mặc định triển khai có thể đổi mà 
 
 - **Vấn đề:** tài liệu quy định thứ tự giảm giá nhưng chưa cho tỷ lệ từng hạng,
   mức cước, ngưỡng miễn phí, hay điều kiện voucher cụ thể.
-- **Chọn:** giữ các giá trị trong `pricing.policy.ts`, không rải số vào
-  handlers. Mặc định phát triển: Đồng 0%, Bạc 3%, Vàng 7%, Bạch Kim 10%;
-  voucher theo cấu hình, cước theo khoảng cách và ngưỡng freeship cấu hình.
+- **Chọn:** giữ các giá trị trong
+  `apps/api/src/modules/pricing/application/pricing.policy.ts`, không rải số
+  vào handlers. Mặc định phát triển: Đồng 0%, Bạc 3%, Vàng 7%, Bạch Kim 10%;
+  cước `15.000 VND + 2.500 VND/km`, khoảng cách mặc định 5 km, freeship từ
+  `500.000 VND`; voucher mẫu WELCOME10 giảm 10% tối đa 50.000 VND từ đơn
+  200.000 VND và FREESHIP20 giảm tối đa 20.000 VND từ đơn 100.000 VND.
 - **Lý do:** cho phép nhóm thay chính sách mà không sửa luồng CQRS.
 - **Đổi lại:** chỉnh policy mặc định hoặc inject cấu hình môi trường ở bước vận
   hành; cần rà lại thứ tự áp dụng theo ADR-003.
+- **Giới hạn hiện tại:** adapter Shipping dùng công thức cấu hình tạm thời; Order
+  chưa lưu riêng phí ship. Payload `OrderCreated` hiện không có voucher code,
+  nên hold chỉ được liên kết nếu event tương lai có field tương thích; mặc định
+  hold tự hết hạn sau 900 giây.
+
+## Pricing: event VoucherIssued
+
+- **Vấn đề:** prompt gốc yêu cầu Pricing phát `VoucherIssued`, nhưng contract
+  này chưa tồn tại và yêu cầu mới không cho bật event mới khi chưa duyệt.
+- **Chọn:** chỉ ghi đề xuất trong ADR-0007; không thêm contract hoặc phát event.
+- **Lý do:** giữ nguyên các event payload đã có và tuân thủ mặc định tắt event
+  mới.
+- **Đổi lại:** sau khi nhóm duyệt payload và consumer, triển khai qua outbox
+  trong một thay đổi riêng.
 
 ## Cart Redis
 
 - **Vấn đề:** key và thời hạn sống chưa được chốt trong tài liệu.
 - **Chọn:** `cart:{userId}` cho tài khoản, `cart:guest:{guestId}` cho khách;
   guest ID là UUID ngẫu nhiên, TTL mặc định 30 ngày đặt trong cấu hình.
+- **Gộp giỏ:** cộng số lượng theo `variantId`, rồi xóa guest key trong một
+  script Redis atomic; variant không còn trong Catalog làm toàn bộ thao tác
+  merge thất bại để người dùng không mất giỏ.
 - **Lý do:** không đưa dữ liệu cá nhân vào key và giữ key phù hợp đề xuất ở
   bounded context.
 - **Đổi lại:** đổi cấu hình TTL; đổi cách đặt key cần migration/dual-read ngắn
