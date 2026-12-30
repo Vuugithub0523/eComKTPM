@@ -1,0 +1,29 @@
+flowchart TB
+  Browser[Browser]
+  Web[Next.js web :3000]
+  API[NestJS modular monolith :3001]
+  Notify[Notification service :3002]
+  PG[(PostgreSQL :5432)]
+  Redis[(Redis :6379)]
+  Rabbit[(RabbitMQ :5672 / management :15672)]
+  ES[(Elasticsearch :9200)]
+  Browser --> Web
+  Web --> API
+  API --> PG
+  API --> Redis
+  API <--> Rabbit
+  API --> ES
+  Notify <--> Rabbit
+  subgraph API_C[Same API process; no per-module TCP listeners]
+    Catalog[Catalog]
+    Search[Search]
+    Cart[Cart]
+    Pricing[Pricing]
+  end
+  API --- API_C
+  Search --> ES
+  Search --> PG
+  Search --> Redis
+  Cart --> Redis
+  Note[Port labels 3004–3007 are not opened as network listeners]
+  Note -. clarify meaning .-> API

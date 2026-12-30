@@ -1,0 +1,23 @@
+flowchart LR
+  subgraph Catalog[Catalog bounded context / schema catalog]
+    HTTP[Presentation: catalog controllers]
+    Commands[Application: product and category commands]
+    Product[Domain: Product aggregate]
+    Category[Domain: CategoryNode tree]
+    Pool[AttributePool / Flyweight]
+    Repo[Catalog repositories]
+    DB[(PostgreSQL catalog schema)]
+    Outbox[Transactional outbox]
+    Port[CatalogPort: getVariants / active search page / all-state reindex page]
+  end
+  Admin[Admin] --> HTTP
+  Shopper[Shopper] --> HTTP
+  HTTP --> Commands --> Product
+  Commands --> Category
+  Commands --> Pool
+  Commands --> Repo --> DB
+  Commands --> Outbox --> DB
+  Port --> Repo
+  Port --> Category
+  Search[Search] -->|public CatalogPort / versioned events| Port
+  Pricing[Pricing] -->|public CatalogPort| Port

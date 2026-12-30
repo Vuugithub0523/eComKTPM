@@ -1,0 +1,15 @@
+flowchart LR
+  Shopper((Shopper))
+  Search([Search products by keyword])
+  Filter([Filter by category, brand, price, color, size])
+  Sort([Sort results])
+  Page([Continue with cursor])
+  Detail([Open product detail])
+  Shopper --> Search
+  Shopper --> Filter
+  Shopper --> Sort
+  Shopper --> Page
+  Shopper --> Detail
+  Filter -. refines .-> Search
+  Sort -. orders .-> Search
+  Page -. continues .-> Search

@@ -1,0 +1,21 @@
+sequenceDiagram
+  participant Catalog
+  participant PGc as catalog schema + outbox
+  participant Relay as Outbox relay
+  participant Rabbit as RabbitMQ domain.events
+  participant Consumer as Search event consumer
+  participant PGs as search.product_documents
+  participant Worker as Search index worker
+  participant ES as Elasticsearch
+  participant Reindex as Search reindex
+  Catalog->>PGc: save Product + ProductUpdated v1 in one transaction
+  Relay->>PGc: claim unpublished event
+  Relay->>Rabbit: publish ProductUpdated
+  Rabbit->>Consumer: deliver (at least once)
+  Consumer->>PGs: idempotent upsert if aggregate version is newer
+  Worker->>PGs: read indexed_version < version
+  Worker->>ES: index with external aggregate version
+  Worker->>PGs: set indexed_version = version
+  Reindex->>Catalog: listProductsForReindex(cursor, limit) via CatalogPort
+  Catalog-->>Reindex: page of active, draft, and archived products
+  Reindex->>PGs: upsert each document and queue Elasticsearch indexing

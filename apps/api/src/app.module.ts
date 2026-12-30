@@ -11,6 +11,10 @@ import { HealthController } from './health.controller';
 import { IdentityModule } from './modules/identity/identity.module';
 import { OrderModule } from './modules/order/order.module';
 import { PaymentModule } from './modules/payment/payment.module';
+import { CatalogModule } from './modules/catalog/catalog.module';
+import { PricingModule } from './modules/pricing/pricing.module';
+import { CartModule } from './modules/cart/cart.module';
+import { SearchModule } from './modules/search/search.module';
 
 @Module({
   imports: [
@@ -23,6 +27,10 @@ import { PaymentModule } from './modules/payment/payment.module';
     IdentityModule,
     OrderModule,
     PaymentModule,
+    CatalogModule,
+    PricingModule,
+    CartModule,
+    SearchModule,
   ],
   controllers: [HealthController],
   providers: [OutboxRelayWorker],

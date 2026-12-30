@@ -1,0 +1,1072 @@
+Tài liệu tổng quan đồ án: Hệ thống thương mại điện tử hướng sự kiện 
+Môn Kiến trúc phần mềm · Nhóm 4 thành viên · Phiên bản 1.0 · 30/11/2026 
+1. Giới thiệu 
+1.1 Bối cảnh và vấn đề 
+Các hệ thống thương mại điện tử viết theo lối monolith truyền thống thường gặp ba vấn đề: nghẽn cổ 
+chai khi lượng truy cập đọc tăng đột biến (tìm kiếm, lọc sản phẩm), xung đột tồn kho khi nhiều người 
+cùng đặt hàng (Flash Sale), và khó mở rộng hoặc nâng cấp từng tính năng độc lập. Đồ án giải quyết ba 
+vấn đề này bằng kiến trúc, không bằng cách thêm tính năng. 
+1.2 Mục tiêu 
+• Xây dựng nền tảng TMĐT đủ các nghiệp vụ cốt lõi: định danh, danh mục, tìm kiếm, giỏ hàng, 
+khuyến mãi, đặt hàng, thanh toán, vận chuyển, thông báo, quản trị. 
+• Áp dụng Modular Monolith, CQRS, Event-Driven, Outbox và Saga để bảo đảm toàn vẹn dữ liệu, 
+chịu tải đọc cao và dễ tách thành service. 
+• Vận dụng DDD và 21 mẫu thiết kế GoF, mỗi mẫu gắn với một bài toán thật và chỉ ra được trong 
+mã nguồn. 
+• Chứng minh bằng số liệu đo được (kiểm thử đồng thời, tải, thử gây lỗi), không chỉ bằng mô tả. 
+1.3 Phạm vi 
+Trong phạm vi 
+• 10 module nghiệp vụ trong một codebase và 1 microservice thật (Notification Service). 
+• Thanh toán COD và VNPay sandbox; vận chuyển và MoMo ở mức adapter giả lập (mock). 
+• Giao diện web cho khách hàng và quản trị viên ở mức đơn giản. 
+• Tài liệu kiến trúc: sơ đồ C4, UML, ADR, kịch bản chất lượng. 
+Ngoài phạm vi (ghi vào báo cáo là hướng phát triển) 
+• Tính năng AI (tìm kiếm ngữ nghĩa, tìm bằng ảnh, chatbot). Module Search để sẵn interface 
+SearchPort để cắm thêm sau này. 
+• Kafka, đăng nhập mạng xã hội OAuth2, tích hợp thật với GHN/GHTK/MoMo, ứng dụng di động. 
+1.4 Thuật ngữ 
+Thuật ngữ Ý nghĩa trong đồ án 
+Bounded Context Ranh giới nghiệp vụ trong DDD; mỗi module là một Bounded 
+Context 
+Aggregate Cụm đối tượng được thay đổi như một khối, có một gốc (aggregate 
+root) 
+CQRS Tách mô hình ghi (Command) khỏi mô hình đọc (Query) 
+
+=====PAGE=====
+
+Outbox Ghi event vào bảng cùng transaction với dữ liệu nghiệp vụ, rồi mới 
+gửi lên broker 
+Saga Chuỗi giao dịch cục bộ nối nhau bằng event, có bước hoàn tác khi 
+lỗi 
+Idempotent Xử lý cùng một thông điệp nhiều lần cho kết quả như xử lý một lần 
+Eventual consistency Dữ liệu phía đọc đồng bộ sau một khoảng trễ ngắn 
+ACL Anti-Corruption Layer: lớp dịch giữa mô hình bên ngoài và mô hình 
+nội bộ 
+ADR Architecture Decision Record: ghi lại một quyết định kiến trúc và lý 
+do 
+2. Yêu cầu 
+2.1 Tác nhân 
+Tác nhân Loại Vai trò 
+Khách vãng lai Con người Xem, tìm kiếm sản phẩm, dùng giỏ hàng tạm 
+Khách hàng Con người Đăng nhập, đặt hàng, thanh toán, theo dõi và hủy 
+đơn 
+Quản trị viên Con người Quản lý sản phẩm, tồn kho, voucher, đơn hàng, 
+thống kê 
+Cổng VNPay Hệ thống ngoài Xử lý thanh toán, gửi callback/IPN về hệ thống 
+Đơn vị vận chuyển 
+(mock) 
+Hệ thống ngoài Báo phí vận chuyển, cập nhật trạng thái giao hàng 
+Dịch vụ email/SMS 
+(mock) 
+Hệ thống ngoài Nhận lệnh gửi thông báo từ Notification Service 
+Bộ lập lịch (Scheduler) Hệ thống Hủy đơn quá hạn thanh toán, chạy lại outbox, 
+reindex 
+2.2 Yêu cầu chức năng 
+Ưu tiên: M = bắt buộc, S = nên có, C = nếu còn thời gian. 
+ID Chức năng Module Ưu tiên 
+FR-01 Đăng ký tài khoản Identity M 
+FR-02 Đăng nhập, đăng xuất, cấp JWT access và refresh token Identity M 
+
+=====PAGE=====
+
+FR-03 Quản lý hồ sơ và sổ địa chỉ giao hàng Identity S 
+FR-04 Phân quyền Khách hàng và Quản trị viên trên mọi 
+endpoint 
+Identity M 
+FR-05 Xem danh mục dạng cây, chi tiết sản phẩm, biến thể Catalog M 
+FR-06 Quản trị CRUD sản phẩm và danh mục Catalog M 
+FR-07 Nhân bản sản phẩm hoặc biến thể Catalog C 
+FR-08 Tạo bộ sản phẩm / hộp quà gồm nhiều thành phần Catalog S 
+FR-09 Quản trị tồn kho theo biến thể Inventory M 
+FR-10 Tìm theo từ khóa, lọc đa tiêu chí, facet, sắp xếp, phân 
+trang con trỏ 
+Search M 
+FR-11 Tự chuyển sang truy vấn Postgres khi Elasticsearch lỗi Search S 
+FR-12 Thêm, sửa, xóa mục trong giỏ hàng Cart M 
+FR-13 Gộp giỏ hàng khách vãng lai khi đăng nhập Cart C 
+FR-14 Tính giá nhiều tầng: giá gốc, hạng thành viên, voucher, 
+phí vận chuyển 
+Pricing M 
+FR-15 Quản trị voucher và quy tắc giảm giá Pricing S 
+FR-16 Đặt hàng (checkout) kèm giữ chỗ tồn kho nguyên tử Order M 
+FR-17 Theo dõi trạng thái và lịch sử đơn hàng Order M 
+FR-18 Hủy đơn theo quy tắc chuyển trạng thái hợp lệ Order M 
+FR-19 Lưu bản chụp (snapshot) giá và địa chỉ tại thời điểm đặt Order S 
+FR-20 Quản trị cập nhật trạng thái đơn Order M 
+FR-21 Thanh toán COD Payment M 
+FR-22 Thanh toán VNPay sandbox, xử lý IPN idempotent, kiểm 
+tra chữ ký 
+Payment M 
+FR-23 Cổng thanh toán MoMo giả lập Payment C 
+FR-24 Hoàn tiền Payment S 
+FR-25 Tính phí và tạo vận đơn qua đơn vị vận chuyển giả lập Shipping S 
+FR-26 Tự động hủy đơn và trả tồn kho khi thanh toán thất bại 
+hoặc quá hạn 
+Order, Inventory M 
+
+=====PAGE=====
+
+FR-27 Cộng điểm và nâng hạng thành viên sau khi giao hàng Loyalty S 
+FR-28 Gửi email/SMS xác nhận đơn, thanh toán, giao hàng Notification S 
+FR-29 Bảng thống kê đơn hàng và doanh thu cho quản trị Admin C 
+2.3 Yêu cầu phi chức năng (kịch bản chất lượng) 
+Mỗi yêu cầu được viết thành kịch bản đo được, để báo cáo có thể chứng minh bằng kết quả kiểm thử. 
+Thuộc tính Kịch bản Số đo mục tiêu Chiến thuật kiến trúc 
+Toàn vẹn dữ 
+liệu 
+200 yêu cầu đồng thời 
+mua một biến thể còn 50 
+sản phẩm 
+Đúng 50 đơn thành công, 
+tồn kho không âm 
+Cập nhật có điều kiện, 
+transaction ACID, Outbox 
+Hiệu năng 
+đọc 
+Tìm kiếm và lọc khi tải cao p95 dưới 300 ms ở 500 yêu 
+cầu/giây (điều chỉnh theo 
+máy thử) 
+CQRS, Elasticsearch, cache 
+Redis 
+Tính sẵn 
+sàng 
+Elasticsearch ngừng hoạt 
+động 
+Tìm kiếm vẫn trả kết quả 
+(chậm hơn) trong vòng 5 
+giây 
+Circuit Breaker, fallback 
+Postgres 
+Chịu lỗi bất 
+đồng bộ 
+RabbitMQ khởi động lại 
+giữa chừng 
+Không mất event, không xử 
+lý trùng 
+Outbox, consumer 
+idempotent, ack thủ công 
+Khả năng 
+thay đổi 
+Thêm một cổng thanh 
+toán mới 
+Chỉ thêm class, không sửa 
+luồng checkout 
+Strategy, Factory, Adapter 
+Khả năng 
+tách service 
+Tách Notification ra khỏi 
+monolith 
+Không sửa code module 
+Order 
+Hợp đồng event, ranh giới 
+module 
+Bảo mật Gọi IPN giả mạo, gọi 
+endpoint không quyền 
+IPN sai chữ ký bị từ chối; truy 
+cập trái quyền trả 403 
+Xác thực chữ ký, Chain of 
+Responsibility cho auth 
+Quan sát 
+được 
+Truy vết một đơn xuyên 
+module 
+Một correlation ID xuyên log 
+và event 
+Log có cấu trúc, trace ID 
+trong event 
+Kiểm thử 
+được 
+Module A import trái 
+phép nội bộ module B 
+CI báo lỗi Kiểm tra ranh giới module 
+tự động 
+2.4 Ràng buộc 
+• Thời gian 10 tuần, nhóm 4 người; chạy được bằng một lệnh docker compose up trên máy cá 
+nhân. 
+• Thanh toán chỉ dùng môi trường sandbox; không lưu thông tin thẻ. 
+• Một ngôn ngữ backend duy nhất (TypeScript/NestJS) để cả nhóm review chéo được. 
+
+=====PAGE=====
+
+3. Kiến trúc tổng thể 
+3.1 Các phong cách kiến trúc áp dụng 
+Phong cách Vai trò trong hệ thống Đánh đổi chấp nhận 
+Modular Monolith Một codebase, nhiều module độc lập, triển 
+khai một khối; dễ vận hành với nhóm nhỏ 
+Phải giữ kỷ luật ranh giới 
+bằng kiểm tra tự động 
+Clean Architecture Trong mỗi module tách domain, application, 
+infrastructure, presentation 
+Nhiều lớp hơn, nhiều mã 
+dịch giữa các lớp 
+DDD Mỗi module là một Bounded Context, có 
+aggregate và ngôn ngữ riêng 
+Tốn thời gian mô hình hóa 
+ở tuần 1 
+CQRS Ghi vào PostgreSQL, đọc từ Elasticsearch và 
+Redis 
+Dữ liệu đọc trễ vài giây 
+(eventual consistency) 
+Event-Driven Module giao tiếp bằng event qua RabbitMQ 
+để giảm ràng buộc và độ trễ API 
+Khó theo dõi luồng, cần 
+trace ID 
+Outbox Bảo đảm event và dữ liệu cùng được ghi hoặc 
+cùng không ghi 
+Thêm bảng và tiến trình 
+relay 
+Saga (choreography) Hoàn tác khi thanh toán lỗi hoặc quá hạn, 
+không cần điều phối trung tâm 
+Luồng phân tán, cần kiểm 
+thử kỹ 
+3.2 Module và Bounded Context 
+Module Trách nhiệm Aggregate chính Phụ trách 
+Identity Đăng ký, đăng nhập, JWT, phân quyền User, Role, RefreshToken D 
+Catalog Sản phẩm, biến thể, danh mục, bộ sản 
+phẩm 
+Product, Category, 
+Bundle 
+C 
+Inventory Tồn kho và giữ chỗ StockItem, Reservation A 
+Search Mô hình đọc: chỉ mục, tìm kiếm, lọc ProductDocument (không 
+phải aggregate ghi) 
+C 
+Cart Giỏ hàng lưu Redis Cart C 
+Pricing Quy tắc giá, voucher, tính giá nhiều tầng PricingRule, Voucher C  
+Order Đặt hàng, vòng đời đơn, snapshot Order, OrderSnapshot A 
+Payment Cổng thanh toán, giao dịch, hoàn tiền Payment, Refund B 
+Shipping Phí và vận đơn Shipment B 
+
+=====PAGE=====
+
+Loyalty Điểm thưởng, hạng thành viên LoyaltyAccount D 
+Notification 
+(service tách 
+riêng) 
+Gửi email/SMS theo event Notification B 
+Phân công theo người: A chịu trách nhiệm Order, Inventory; B chịu trách nhiệm Payment, Shipping, 
+Notification; C chịu trách nhiệm Catalog, Search, Cart, Pricing; D chịu trách nhiệm Identity, Loyalty, hạ 
+tầng chung, khung giao diện, kiểm thử. 
+3.3 Quy tắc ranh giới module 
+1. Mỗi module có một schema PostgreSQL riêng. Cấm truy vấn hoặc khóa ngoại chéo schema; 
+tham chiếu module khác chỉ bằng ID. 
+2. Module chỉ gọi nhau qua interface công khai (Port trong index.ts) hoặc qua event. 
+3. Cấm import file nội bộ của module khác; CI kiểm tra bằng công cụ phân tích phụ thuộc. 
+4. Event là hợp đồng có phiên bản; đổi payload phải qua cả nhóm. 
+5. Dữ liệu từ bên ngoài (VNPay, vận chuyển) qua Adapter/ACL rồi mới vào domain. 
+6. Ngoại lệ được ghi ADR: Order gọi InventoryPort.reserve() đồng bộ trong cùng transaction 
+để chống oversell. Khi Inventory tách thành service, bước này chuyển thành một bước của Saga. 
+3.4 Cấu trúc mã nguồn mỗi module 
+src/ 
+   modules/ 
+     order/ 
+       domain/           # entity, value object, aggregate, domain event, state 
+       application/      # command/query handler, port (interface), event handler 
+       infrastructure/   # repository Postgres, adapter RabbitMQ, adapter ngoài 
+       presentation/     # controller, DTO, validation 
+       index.ts          # API công khai: port và kiểu event 
+   shared/               # shared kernel: command bus, event bus, outbox, base class 
+3.5 Giao tiếp đồng bộ và bất đồng bộ 
+Tình huống Cách giao tiếp Lý do 
+Order giữ chỗ tồn kho Gọi đồng bộ InventoryPort, 
+cùng transaction 
+Phải thành công hoặc thất bại ngay 
+để chống oversell 
+Order lấy giá cuối Gọi đồng bộ PricingPort Cần giá trước khi tạo đơn 
+Sau khi tạo đơn: thông báo, 
+điểm thưởng, giao vận 
+Event qua Outbox và 
+RabbitMQ 
+Không chặn phản hồi API, tách rời 
+tác vụ phụ 
+Cập nhật chỉ mục tìm kiếm khi 
+sản phẩm đổi 
+Event ProductUpdated Đồng bộ phía đọc, chấp nhận trễ 
+Callback thanh toán từ VNPay HTTP IPN rồi phát event nội 
+bộ 
+Đối tác ngoài chỉ gọi HTTP 
+
+=====PAGE=====
+
+3.6 CQRS và đồng bộ phía đọc 
+• Ghi (Command): PostgreSQL, ACID, qua command handler. Giỏ hàng lưu Redis như một write 
+model nhẹ. 
+• Đọc (Query): Elasticsearch cho tìm kiếm và lọc; Redis cache cho trang chi tiết sản phẩm. 
+• Đồng bộ: Catalog ghi dữ liệu cùng bản ghi outbox; relay gửi ProductUpdated; indexer của 
+Search cập nhật Elasticsearch. Mỗi tài liệu có trường version để bỏ qua bản cập nhật cũ đến 
+muộn. Có tác vụ reindex toàn bộ khi cần. 
+• Chấp nhận: sửa giá xong, kết quả tìm kiếm có thể còn giá cũ vài giây; trang đặt hàng luôn lấy giá 
+từ Pricing/Catalog (nguồn ghi), không từ chỉ mục. 
+3.7 Outbox, idempotency và Saga 
+• Outbox: event được ghi vào bảng outbox cùng transaction với dữ liệu; relay đọc bảng và gửi lên 
+RabbitMQ, đánh dấu đã gửi. 
+• At-least-once: broker có thể giao lặp, vì vậy mọi consumer dùng khung chung (Template 
+Method): nhận, kiểm tra event_id đã xử lý chưa, xử lý, ghi bảng processed_events, ack. 
+• Webhook thanh toán: khóa chống trùng theo mã giao dịch VNPay; gọi lại nhiều lần không làm 
+đổi trạng thái hai lần. 
+• Saga choreography: đặt hàng tạo đơn PENDING và giữ chỗ kho. Nếu PaymentFailed hoặc đơn 
+quá hạn thanh toán, Order tự hủy, phát OrderCancelled, Inventory trả kho. Lỗi hết hàng được 
+chặn đồng bộ ngay tại checkout nên không cần hoàn tác. 
+3.8 Danh mục sự kiện 
+Event Phát bởi Người nghe Dữ liệu chính (Payload) 
+UserRegistered Identity 
+Loyalty, 
+Pricing, 
+Notification 
+userId, email, initialTier (mặc định: 
+0 - Đồng) 
+ProductCreated, 
+ProductUpdated Catalog Search, Inventory productId, version, tên, danh mục, thương hiệu, variants: [{ variantId, màu, size, giá }], ảnh chính 
+PriceChanged Catalog Search, Pricing productId, variantId, version, giá cũ, giá mới 
+InventoryUpdated 
+(thay/bổ sung cho 
+VariantAvailabilityChanged) 
+Inventory Search, Catalog productId, variantId, số lượng tồn khả dụng (availableQuantity), trạng thái (IN_STOCK / OUT_OF_STOCK) 
+
+=====PAGE=====
+
+Event Phát bởi Người nghe Dữ liệu chính (Payload) 
+VoucherIssued Pricing Notification 
+userId, voucherId, loại (SHIPPING | 
+ORDER_DISCOUNT), giá trị giảm, 
+điều kiện áp dụng, hạn dùng 
+OrderCreated Order 
+Payment, 
+Inventory, 
+Pricing, 
+Notification 
+orderId, userId, items: [{ productId, 
+variantId, quantity, unitPrice }], 
+tổng số lượng SP (totalQuantity), 
+tổng tiền hàng, phí ship gốc, 
+vouchersApplied (tối đa 1 
+SHIPPING + 1 ORDER_DISCOUNT), 
+tổng thanh toán, phương thức, hạn 
+thanh toán (Online: +15 phút) 
+PaymentSucceeded Payment Order, Notification orderId, userId, paymentId, số tiền, thời gian thanh toán 
+PaymentFailed Payment Order, Notification orderId, userId, mã lý do 
+OrderConfirmed Order 
+Shipping, 
+Invoice (hoặc 
+Billing), 
+Notification 
+orderId, userId, địa chỉ giao (bản 
+chụp), items: [{ productId, 
+variantId, tên SP, màu, size, 
+quantity, đơn giá }], tổng số lượng 
+SP, chi tiết giảm giá/freeship, số 
+tiền thu hộ (COD) 
+InvoiceGenerated Invoice (hoặc Order) Notification, Order 
+invoiceId, orderId, userId, items: [{ 
+productId, variantId, quantity, 
+thành tiền }], tổng tiền thanh toán, 
+link/file hóa đơn 
+ShipmentCreated Shipping Order, Notification orderId, userId, mã vận đơn, đơn vị vận chuyển, khoảng cách/khu vực giao 
+OrderShipped Order Notification orderId, userId, mã vận đơn 
+
+=====PAGE=====
+
+Event Phát bởi Người nghe Dữ liệu chính (Payload) 
+OrderDelivered Order Loyalty, Notification orderId, userId, items: [{ productId, variantId, quantity }], giá trị tính điểm 
+OrderCancelled Order 
+Inventory, 
+Payment, 
+Pricing, 
+Notification 
+orderId, userId, items: [{ productId, 
+variantId, quantity }], 
+vouchersApplied, mã lý do 
+(PAYMENT_FAILED, 
+PAYMENT_TIMEOUT, CUSTOMER, 
+ADMIN) 
+PaymentRefunded Payment Order, Notification orderId, userId, paymentId, số tiền hoàn 
+MemberTierChanged Loyalty Pricing, Notification userId, hạng cũ, hạng mới (0: Đồng, 1: Bạc, 2: Vàng, 3: Bạch Kim), tổng chi tiêu/số đơn tích lũy 
+ 
+3.9 Triển khai 
+• app (NestJS modular monolith), notification-service (NestJS, consumer RabbitMQ), 
+postgres, redis, rabbitmq, elasticsearch, web (Next.js), nginx (cổng vào, tùy chọn). 
+• Tất cả chạy bằng Docker Compose; cấu hình qua biến môi trường; có healthcheck cho từng 
+container. 
+3.10 Công nghệ 
+Lớp Lựa chọn 
+Frontend Next.js, Tailwind CSS 
+Backend NestJS (TypeScript), module CQRS 
+Cơ sở dữ liệu ghi PostgreSQL, mỗi module một schema 
+Đọc và cache Elasticsearch, Redis 
+Event bus RabbitMQ 
+Kiểm thử Jest, Testcontainers, k6 
+
+=====PAGE=====
+
+Kiểm tra ranh giới dependency-cruiser (hoặc công cụ tương đương) 
+Vẽ sơ đồ PlantUML hoặc Mermaid trong repo; draw.io cho C4 
+4. Ánh xạ design pattern vào hệ thống 
+Mỗi pattern gắn với một vị trí cụ thể trong mã. Khi báo cáo, mỗi pattern trả lời ba câu: vấn đề nào, vì sao 
+không dùng cách đơn giản hơn, đánh đổi là gì. 
+4.1 Nhóm khởi tạo (Creational) 
+Pattern Module Vị trí cụ thể Giải quyết Người 
+Builder Order OrderBuilder lắp từng phần (dòng hàng, địa 
+chỉ, voucher, phương thức thanh toán) rồi 
+kiểm tra hợp lệ trước build() 
+Tạo đơn nhiều 
+bước, không tạo 
+đối tượng dở 
+dang 
+A 
+Factory 
+Method 
+Payment, 
+Shipping 
+PaymentStrategyFactory.create(method) 
+trả đúng Strategy theo lựa chọn từ frontend 
+Chọn đúng cổng 
+khi chạy 
+B 
+Abstract 
+Factory 
+Payment GatewayFactory (VnpayFactory, 
+MockMomoFactory) tạo cả bộ: Processor, 
+RefundProcessor, SignatureVerifier 
+Các đối tượng 
+cùng một cổng 
+phải đi cùng nhau 
+B 
+Prototype Catalog Product.clone() nhân bản sản phẩm hoặc 
+biến thể trong trang admin 
+Tạo sản phẩm 
+tương tự nhanh 
+C 
+Singleton Platform Config, Logger, kết nối DB dùng singleton 
+scope của DI trong NestJS, không tự cài 
+Một thể hiện 
+dùng chung, 
+không biến thành 
+biến toàn cục 
+D 
+4.2 Nhóm cấu trúc (Structural) 
+Pattern Module Vị trí cụ thể Giải quyết Người 
+Adapter Payment, 
+Shipping 
+VnpayAdapter, GhnAdapter chuyển 
+dữ liệu của đối tác về 
+PaymentResult, ShippingQuote 
+chung 
+Chuẩn hóa định 
+dạng bên thứ ba 
+(ACL) 
+B 
+Bridge Notification Loại thông báo (xác nhận đơn, thanh 
+toán, nâng hạng) tách khỏi kênh gửi 
+(Email, SMS) 
+Thêm loại hoặc 
+kênh độc lập, 
+không nhân lớp 
+B 
+Composite Catalog CategoryNode (cây danh mục); 
+Bundle gồm nhiều sản phẩm và được 
+Cấu trúc cây, tính 
+giá cho bộ sản 
+C 
+
+=====PAGE=====
+
+đối xử như một sản phẩm phẩm 
+Decorator Pricing BasePrice được bọc bởi 
+MemberDiscountDecorator, 
+VoucherDecorator, 
+ShippingFeeDecorator 
+Chồng quy tắc giá, 
+thêm quy tắc 
+không sửa lớp cũ 
+C 
+Facade Platform CheckoutFacade gom Pricing, 
+Inventory, Order, Payment thành một 
+lời gọi 
+Che giấu độ phức 
+tạp của checkout 
+khỏi controller 
+D 
+Flyweight Catalog AttributePool chia sẻ đối tượng 
+thuộc tính (màu, kích cỡ, thương 
+hiệu) giữa nhiều biến thể 
+Giảm bộ nhớ khi 
+có hàng nghìn 
+biến thể 
+C 
+Proxy Catalog, 
+Search 
+CachingCatalogProxy (cache Redis 
+trước repository); 
+SearchClientProxy bọc 
+Elasticsearch có Circuit Breaker và 
+fallback 
+Cache và kiểm 
+soát truy cập, chịu 
+lỗi 
+C 
+4.3 Nhóm hành vi (Behavioral) 
+Pattern Module Vị trí cụ thể Giải quyết Người 
+State Order OrderState: Pending, Confirmed, 
+Shipping, Delivered, Cancelled, 
+Refunded; mỗi trạng thái tự quyết 
+chuyển hợp lệ 
+Chặn hủy đơn đã 
+giao, hoàn tiền hai 
+lần 
+A 
+Command Order PlaceOrderCommand, 
+CancelOrderCommand cùng handler 
+Đóng gói yêu cầu, 
+dễ ghi log và thử 
+lại 
+A 
+Memento Order OrderSnapshot lưu giá, địa chỉ lúc 
+đặt; hoàn tác thao tác giỏ hàng gần 
+nhất 
+Ghi nhớ và khôi 
+phục trạng thái 
+A 
+Observer Order, 
+Loyalty 
+Domain event trong tiến trình 
+(OrderDelivered gọi danh sách 
+handler); consumer RabbitMQ ở 
+mức hạ tầng 
+Nhiều bên phản 
+ứng song song. 
+Lưu ý Observer là 
+trong tiến trình, 
+RabbitMQ là hạ 
+tầng phân tán 
+A 
+Strategy Payment, 
+Shipping 
+PaymentStrategy (Cod, Vnpay, 
+MockMomo), ShippingStrategy 
+Thêm cổng mới 
+không sửa luồng 
+B 
+
+=====PAGE=====
+
+checkout 
+Chain of 
+Responsibility 
+Platform Chuỗi xác thực: giải mã JWT, kiểm 
+tra thu hồi, kiểm tra quyền; chuỗi 
+validate checkout: kho, địa chỉ, 
+voucher 
+Xử lý theo tầng, 
+thêm bước dễ 
+D 
+Mediator Platform Command/Query bus: controller 
+không biết handler nào xử lý 
+Giảm phụ thuộc 
+giữa controller và 
+handler 
+D 
+Template 
+Method 
+Platform IdempotentConsumer: nhận, kiểm 
+tra trùng, xử lý (bước trừu tượng), 
+ghi nhận, ack 
+Khung xử lý event 
+dùng chung 
+D 
+Iterator Catalog, 
+Search 
+CursorPageIterator duyệt kết 
+quả theo con trỏ cho API và job 
+reindex 
+Duyệt tập lớn 
+không tải hết 
+C 
+4.4 Kiến trúc và mẫu bổ sung (ngoài GoF) 
+• DDD (cả nhóm): Bounded Context theo module, Aggregate, Anti-Corruption Layer ở biên với 
+VNPay và vận chuyển. 
+• Microservices (B): tách Notification Service, giao tiếp hoàn toàn bằng event. 
+• Cũng dùng: Repository, Outbox, Saga choreography, Circuit Breaker, Retry với backoff, CQRS. 
+5. Danh mục sơ đồ cần vẽ 
+Ý nghĩa cột ưu tiên: B = bắt buộc nộp, N = nên có nếu còn thời gian. Mỗi người phụ trách khoảng 10 sơ 
+đồ, theo vùng module của mình (D tổng hợp các sơ đồ chung). 
+5.1 Sơ đồ kiến trúc (C4 và DDD) 
+Mã Sơ đồ Mục đích Người Ưu tiên 
+AR-01 C4 Context Hệ thống với người dùng và hệ thống ngoài D B 
+AR-02 C4 Container Ứng dụng, Notification Service, Postgres, 
+Redis, RabbitMQ, Elasticsearch, web 
+D B 
+AR-03 C4 Component 
+(mỗi module 
+một sơ đồ) 
+Các lớp Clean Architecture và port; tối thiểu 
+Order, Payment, Catalog 
+A, B, C B 
+AR-04 Context Map 
+DDD 
+Quan hệ upstream/downstream giữa Bounded 
+Context, vị trí ACL 
+Cả nhóm B 
+AR-05 Luồng sự kiện Event nào do module nào phát, module nào 
+nghe 
+A B 
+
+=====PAGE=====
+
+AR-06 Triển khai 
+(Deployment) 
+Container, cổng, mạng trong Docker Compose D B 
+5.2 Sơ đồ Use Case 
+Mã Sơ đồ Mục đích Người Ưu tiên 
+UC-01 Use Case tổng quát Toàn bộ tác nhân và chức năng chính D B 
+UC-02 Khách hàng: tìm 
+kiếm, giỏ hàng, đặt 
+hàng 
+Quan hệ include, extend của luồng mua 
+sắm 
+C B 
+UC-03 Thanh toán và theo 
+dõi đơn 
+Tác nhân VNPay, vận chuyển B B 
+UC-04 Quản trị viên Quản lý sản phẩm, kho, voucher, đơn, 
+thống kê 
+A B 
+UC-05 Bảng đặc tả 8 use 
+case chính 
+Đăng nhập, Tìm kiếm, Thêm giỏ, Đặt hàng, 
+Thanh toán VNPay, Hủy đơn, Quản lý sản 
+phẩm, Cập nhật trạng thái đơn (mỗi người 
+2) 
+Cả nhóm B 
+5.3 Sơ đồ lớp (Class) 
+Mã Sơ đồ Pattern thể hiện Người Ưu tiên 
+CL-01 Mô hình miền tổng 
+(aggregate, liên kết 
+qua ID) 
+DDD D tổng hợp B 
+CL-02 Order State, Builder, Command, Memento A B 
+CL-03 Inventory Reservation, quy tắc giữ kho A N 
+CL-04 Payment và 
+Shipping 
+Strategy, Factory Method, Abstract 
+Factory, Adapter 
+B B 
+CL-05 Notification Bridge B N 
+CL-06 Pricing và Cart Decorator C B 
+CL-07 Catalog và Search Composite, Prototype, Flyweight, Proxy, 
+Iterator 
+C B 
+CL-08 Platform Chain of Responsibility, Facade, 
+Mediator, Template Method, Singleton 
+D B 
+
+=====PAGE=====
+
+CL-09 Outbox và Event bus EventPublisher, OutboxRelay, 
+IdempotentConsumer 
+D B 
+5.4 Sơ đồ tuần tự (Sequence) 
+Mã Sơ đồ Người Ưu tiên 
+SQ-01 Đăng nhập và xác thực request qua chuỗi middleware D B 
+SQ-02 Tìm kiếm có fallback khi Elasticsearch lỗi C B 
+SQ-03 Thêm vào giỏ và tính giá nhiều tầng C B 
+SQ-04 Checkout COD: giữ kho, tạo đơn, ghi outbox trong một 
+transaction 
+A B 
+SQ-05 Outbox relay, RabbitMQ và các consumer idempotent D B 
+SQ-06 Thanh toán VNPay và IPN idempotent B B 
+SQ-07 Saga hoàn tác khi thanh toán thất bại hoặc quá hạn A B 
+SQ-08 Đồng bộ CQRS từ Postgres sang Elasticsearch C B 
+SQ-09 Circuit Breaker của cổng thanh toán (đóng, mở, nửa mở) B N 
+SQ-10 Hủy đơn theo State (trường hợp hợp lệ và không hợp lệ) A N 
+SQ-11 Giao hàng xong, Loyalty cộng điểm, Notification gửi thông báo D N 
+5.5 Sơ đồ hoạt động (Activity) 
+Mã Sơ đồ Người Ưu tiên 
+AC-01 Quy trình mua hàng tổng thể (swimlane: Khách, Hệ thống, 
+Cổng thanh toán) 
+D B 
+AC-02 Checkout: chuỗi validate, tính giá, giữ kho A B 
+AC-03 Pipeline tính giá nhiều tầng C N 
+AC-04 Thanh toán: chọn cổng, xử lý, kết quả B B 
+AC-05 Hủy đơn và hoàn tác kho (Saga) A B 
+AC-06 Consumer idempotent xử lý event D N 
+5.6 Sơ đồ trạng thái và dữ liệu 
+Mã Sơ đồ Người Ưu tiên 
+
+=====PAGE=====
+
+ST-01 Máy trạng thái Order A B 
+ST-02 Máy trạng thái Payment B B 
+ST-03 Máy trạng thái Circuit Breaker B N 
+DB-01 ERD cho từng schema (không khóa ngoại chéo 
+schema) 
+Mỗi người vùng mình B 
+DB-02 Bảng outbox, processed_events và cấu trúc tài liệu 
+Elasticsearch 
+D, C B 
+Tổng cộng khoảng 42 sơ đồ, trong đó bộ bắt buộc khoảng 30. Các sơ đồ tiêu biểu được vẽ sẵn ở mục 6. 
+6. Các sơ đồ tiêu biểu 
+Bảy sơ đồ dưới đây là bản mẫu cho cả nhóm: cùng phong cách, cùng cách đặt tên. Các sơ đồ còn lại ở 
+mục 5 do từng người vẽ theo mẫu này. 
+6.1 Sơ đồ container (AR-02) 
+ 
+C4 Container · 1 monolith, 1 microservice, 4 hạ tầng 
+Chỉ Notification Service chạy tách riêng; mười module nghiệp vụ nằm trong một codebase và nói chuyện 
+với nhau qua port hoặc qua event. 
+
+
+=====PAGE=====
+
+6.2 Use Case tổng quát (UC-01) 
+ 
+Use Case tổng quát (UC-01) · 5 tác nhân, 8 use case 
+Khách hàng có. Đặt hàng luôn gọi tính giá và giữ chỗ tồn kho; VNPay chỉ xuất hiện ở thanh toán, đơn vị 
+vận chuyển chỉ ở cập nhật đơn. 
+
+
+=====PAGE=====
+
+6.3 Sơ đồ lớp module Order (CL-02) 
+ 
+Class Order (CL-02) · State, Builder, Command, Memento 
+Order là aggregate root, chỉ đổi trạng thái qua OrderState nên không thể hủy đơn đã giao hay hoàn 
+tiền hai lần. Handler gọi InventoryPort.reserve() trước khi build() để giữ kho trong cùng 
+transaction. 
+
+
+=====PAGE=====
+
+6.4 Sơ đồ lớp module Payment (CL-04) 
+ 
+Class Payment (CL-04) · Strategy, Factory Method, Abstract Factory, Adapter 
+PaymentService chỉ biết PaymentStrategy; factory chọn cổng theo lựa chọn của người dùng, adapter 
+dịch dữ liệu VNPay về PaymentResult chung. GatewayFactory tạo cả bộ đối tượng cùng một cổng (xử 
+lý, hoàn tiền, xác thực chữ ký). 
+
+
+=====PAGE=====
+
+6.5 Sơ đồ tuần tự checkout (SQ-04) 
+ 
+Sequence checkout COD (SQ-04) · 7 thành phần, 11 thông điệp 
+Giữ kho, lưu đơn và ghi bản ghi outbox cùng nằm trong một transaction, nên không thể có đơn mà thiếu 
+event hoặc ngược lại. API trả về ngay sau COMMIT; mọi việc phụ (email, điểm thưởng, vận đơn) chạy 
+sau qua event. 
+
+
+=====PAGE=====
+
+6.6 Sơ đồ hoạt động quy trình mua hàng (AC-01) 
+ 
+Activity quy trình mua hàng (AC-01) · 3 làn, 3 quyết định 
+Hai nhánh thanh toán cùng dẫn tới đơn Confirmed; nhánh lỗi duy nhất phải hoàn tác là thanh toán thất 
+bại sau khi đã giữ kho. Đơn quá hạn thanh toán cũng đi vào nhánh hủy này, do bộ lập lịch kích hoạt. 
+
+
+=====PAGE=====
+
+6.7 Sơ đồ trạng thái Order (ST-01) 
+ 
+State machine Order (ST-01) · 6 trạng thái 
+Sơ đồ này là đặc tả cho OrderState: mỗi mũi tên tương ứng một test, và mọi chuyển đổi không có trong 
+sơ đồ phải có test kiểm tra bị từ chối. 
+7. Mô hình dữ liệu mức cao 
+Mỗi module sở hữu một schema; không có khóa ngoại giữa các schema, chỉ tham chiếu bằng ID. 
+Schema / kho Bảng hoặc cấu trúc chính Ghi chú 
+identity users, roles, refresh_tokens Mật khẩu băm, token có hạn 
+catalog products, variants, categories, 
+bundles, bundle_items 
+Nguồn ghi của sản phẩm; có cột 
+version 
+inventory stock_items, reservations Giữ kho bằng cập nhật có điều kiện 
+pricing pricing_rules, vouchers Quy tắc giá và mã giảm giá 
+order orders, order_items, 
+order_snapshots, outbox, 
+processed_events 
+outbox ghi cùng transaction với 
+đơn 
+payment payments, refunds, outbox, 
+processed_events 
+Mã giao dịch cổng có ràng buộc 
+duy nhất để chống xử lý trùng 
+shipping shipments Vận đơn giả lập 
+loyalty loyalty_accounts, Cộng điểm sau khi giao hàng 
+
+
+=====PAGE=====
+
+point_transactions 
+notification (service riêng) notifications Nhật ký thông báo đã gửi 
+Redis cart:{userId}, 
+cache:product:{id} 
+Giỏ hàng và cache trang sản phẩm 
+Elasticsearch chỉ mục products id, version, tên, đường dẫn danh 
+mục, thuộc tính, giá, còn hàng 
+8. Quy ước vẽ và nộp sơ đồ 
+• Công cụ: UML lưu dạng văn bản (PlantUML hoặc Mermaid) trong docs/diagrams/<module>/, 
+kèm ảnh xuất ra; C4 vẽ bằng draw.io. 
+• Đặt tên tệp: <mã>-<tên-ngắn>, ví dụ SQ-04-checkout-cod. 
+• Ngôn ngữ: tên lớp, phương thức, event bằng tiếng Anh giống mã nguồn; nhãn mô tả bằng tiếng 
+Việt. 
+• Kích thước: một sơ đồ một ý, không quá khoảng 12 phần tử; nhiều hơn thì tách. 
+• Liên kết: mỗi sơ đồ ghi mã yêu cầu (FR-xx) và pattern liên quan. 
+• Cập nhật: sơ đồ đổi cùng PR với mã; người review chéo kiểm tra sơ đồ khớp mã. 
+• Thứ tự vẽ: AR-01, AR-04, UC-01 ở tuần 1; mỗi module vẽ Use Case, Class, Sequence trước khi 
+code, Activity và State sau khi chạy được. 
+9. Kế hoạch, phân công và pipeline 
+Tuần Mục tiêu Sơ đồ cần xong 
+1 Nền móng: context map DDD, kịch bản chất lượng, ADR đầu, repo và 
+Docker Compose, hợp đồng event 
+AR-01, AR-04, UC-
+01 
+2 Auth, command/query bus, thư viện Outbox, Catalog CRUD, mô hình 
+Order 
+AR-02, UC-02, CL-
+01 
+3 State và Builder của Order, Strategy và Factory thanh toán, Cart và Pricing CL-02, CL-04, CL-06 
+4 Mốc 1: đặt đơn COD đầu-cuối, giữ kho đúng SQ-03, SQ-04 
+5 Outbox sang RabbitMQ, consumer idempotent, Observer, đồng bộ 
+Elasticsearch 
+SQ-05, SQ-08, AR-
+05 
+
+=====PAGE=====
+
+6 Mốc 2: Saga hoàn tác, VNPay sandbox, IPN idempotent, Circuit Breaker SQ-06, SQ-07, ST-
+01, ST-02 
+7 Notification Service, Proxy cache, Search có fallback, admin CL-05, CL-07, SQ-
+02, AR-06 
+8 Kiểm thử ranh giới, kiểm thử đồng thời, k6, quan sát, thử gây lỗi AC-01 đến AC-06 
+9 Pattern còn lại (Memento, Prototype, Flyweight, Iterator), ADR, báo cáo DB-01, DB-02, CL 
+còn thiếu 
+10 Đệm, video demo, tập bảo vệ Rà soát toàn bộ 
+Nếu trễ ở mốc 2, giữ Saga và Outbox, giản lược Notification Service thành bản demo đơn giản. 
+9.2 Phân công nhiệm vụ cho 4 người 
+Mỗi người sở hữu một vùng nghiệp vụ trọn vẹn từ thiết kế đến giao diện, và ai cũng phải làm đủ ba thứ: 
+5 đến 6 design pattern, một mô hình kiến trúc chủ trì có bằng chứng đo được, và DDD cho module của 
+mình. Vai A đến D lấy từ mục 3.2. 
+Phiếu phân công 
+Người Vùng module Yêu cầu chức 
+năng 
+Design pattern Mô hình kiến trúc chủ trì 
+A Order, 
+Inventory 
+FR-09, FR-16 
+đến FR-20, 
+FR-26 
+State, Builder, Command, 
+Memento, Observer (5) 
+Saga choreography và 
+Outbox 
+B Payment, 
+Shipping, 
+Notification 
+Service 
+FR-21 đến 
+FR-25, FR-28 
+Strategy, Factory Method, 
+Abstract Factory, Adapter, 
+Bridge (5) 
+Event-Driven, 
+Microservices (tách 
+Notification), Circuit 
+Breaker 
+C Catalog, FR-05 đến Composite, Decorator, Proxy, CQRS (read model 
+
+=====PAGE=====
+
+Search, Cart, 
+Pricing 
+FR-08, FR-10 
+đến FR-15 
+Flyweight, Prototype, Iterator 
+(6) 
+Elasticsearch, cache) 
+D Identity, 
+Loyalty, nền 
+tảng chung, 
+khung giao 
+diện 
+FR-01 đến 
+FR-04, FR-27, 
+FR-29 
+Chain of Responsibility, 
+Facade, Mediator, Template 
+Method, Singleton (5) 
+Modular Monolith và 
+Clean Architecture 
+Vùng của C có nhiều yêu cầu nhất nhưng phần lớn là CRUD đơn giản; vùng của A và B ít yêu cầu hơn 
+nhưng khó hơn. Bảng cân bằng bên dưới đã tính độ khó này. 
+Bằng chứng kiến trúc mỗi người phải nộp 
+Người Cần cài đặt Thử nghiệm chứng minh ADR bắt buộc 
+A Event OrderCreated 
+qua outbox; Saga hủy 
+đơn khi thanh toán lỗi 
+hoặc quá hạn và trả 
+kho 
+200 yêu cầu đồng thời vào sản phẩm còn 
+50: đúng 50 đơn, kho không âm; đơn bị hủy 
+trả đủ kho 
+Vì sao Outbox; vì 
+sao choreography; 
+vì sao giữ kho đồng 
+bộ 
+B Notification Service 
+tách riêng; Circuit 
+Breaker và Retry cho 
+VNPay 
+Tắt Notification Service: đặt hàng vẫn thành 
+công, bật lại nhận đủ event; IPN gọi 3 lần 
+chỉ xử lý 1 lần; cổng lỗi thì breaker mở 
+Vì sao tách 
+Notification; vì sao 
+RabbitMQ thay 
+Kafka 
+C Indexer Postgres sang 
+Elasticsearch, cache 
+Redis, reindex, fallback 
+Postgres 
+Tắt Elasticsearch: tìm kiếm vẫn trả kết quả; 
+p95 dưới 300 ms ở 500 yêu cầu mỗi giây; đo 
+được độ trễ đồng bộ 
+Vì sao CQRS; chấp 
+nhận eventual 
+consistency ở đâu 
+D Schema riêng cho mỗi 
+module; kiểm tra ranh 
+giới trong CI; bus dùng 
+chung 
+Cố ý import trái phép thì CI báo lỗi; script 
+xác nhận không có khóa ngoại chéo schema 
+Vì sao Modular 
+Monolith; ngoại lệ 
+InventoryPort 
+đồng bộ 
+
+=====PAGE=====
+
+DDD là việc của cả bốn: mỗi người viết một Bounded Context canvas cho module mình (aggregate, bất 
+biến nghiệp vụ, event phát và nghe). 
+Sơ đồ mỗi người phụ trách 
+Bản này thay cột Người ở mục 5; ba sơ đồ đã được chuyển người để số lượng đều nhau (SQ-10 sang B, 
+AR-06 và SQ-11 sang C). AR-04 (Context Map) là của cả nhóm. 
+Người Số sơ đồ Danh sách 
+A 13 AR-03 (Order), AR-05, UC-04, UC-05 (Đặt hàng, Hủy đơn), CL-02, CL-03, SQ-04, 
+SQ-07, AC-02, AC-05, ST-01, DB-01 (order, inventory) 
+B 13 AR-03 (Payment), UC-03, UC-05 (Thanh toán VNPay, Cập nhật trạng thái đơn), 
+CL-04, CL-05, SQ-06, SQ-09, SQ-10, AC-04, ST-02, ST-03, DB-01 (payment, 
+shipping) 
+C 14 AR-03 (Catalog), AR-06, UC-02, UC-05 (Tìm kiếm, Thêm vào giỏ), CL-06, CL-07, 
+SQ-02, SQ-03, SQ-08, SQ-11, AC-03, DB-01 (catalog, cart, pricing), DB-02 (tài liệu 
+Elasticsearch) 
+D 14 AR-01, AR-02, UC-01, UC-05 (Đăng nhập, Quản lý sản phẩm), CL-01, CL-08, CL-
+09, SQ-01, SQ-05, AC-01, AC-06, DB-01 (identity, loyalty), DB-02 (outbox, 
+processed_events) 
+Cân bằng khối lượng 
+Điểm là ước lượng thô, 1 điểm bằng khoảng nửa ngày làm việc; dùng để so sánh các vai với nhau, không 
+phải cam kết. 
+Hạng mục A B C D 
+Module nghiệp vụ 12 12 12 9 
+Mô hình kiến trúc (cài đặt và chứng minh) 10 10 10 13 
+
+=====PAGE=====
+
+Design pattern 6 6 6 6 
+Sơ đồ 7 7 7 7 
+Kiểm thử và bằng chứng 5 5 5 5 
+Giao diện 4 4 5 5 
+ADR và phần báo cáo 3 3 3 3 
+Tổng 47 47 48 48 
+D có ít module nghiệp vụ hơn vì phải làm nền tảng chung (bus, thư viện outbox, CI), nên mô hình kiến 
+trúc của D được tính nặng hơn. 
+Việc chung và quy tắc điều chỉnh 
+• Review chéo: cặp A với D và B với C ở tuần 1 đến 5, đổi sang A với B và C với D từ tuần 6. Mỗi PR 
+cần ít nhất một người khác duyệt. 
+• Bảo vệ: mỗi người trình bày phần pattern và phần mô hình kiến trúc của chính mình, kèm số 
+liệu. 
+• Điều chỉnh khi lệch: cuối tuần 4 và tuần 7 so lại tiến độ. Ai trễ quá 3 ngày thì chuyển việc ưu tiên 
+N (giao diện, sơ đồ nên có, pattern tùy chọn) cho người xong sớm. Không chuyển pattern hay 
+mô hình kiến trúc chủ trì, vì mỗi người phải tự làm phần đó. 
+9.3 Pipeline hoàn thiện đồ án 
+Đồ án đi qua sáu giai đoạn và năm mốc kiểm tra; Mốc 2 ở cuối tuần 6 quyết định đồ án có kịp hay không. 
+[embed: node/116f4e82-8c36] 
+Mốc Hạn Tiêu chí đạt (đo được) Xác nhận 
+0 Cuối tuần 1 Context map được cả nhóm duyệt; event contract chốt; docker 
+compose up chạy; CI chạy kiểm tra ranh giới module 
+Cả nhóm 
+1 Cuối tuần 4 Đặt đơn COD đầu-cuối; thử nhanh 200 yêu cầu đồng thời, kho A 
+
+=====PAGE=====
+
+không âm 
+2 Cuối tuần 6 Order, Outbox, RabbitMQ, consumer chạy; tắt RabbitMQ giữa 
+chừng không mất event; IPN gọi 3 lần chỉ xử lý 1 lần; Saga hủy 
+đơn trả đúng kho 
+A, B 
+3 Cuối tuần 7 Tìm kiếm có fallback; Notification Service chạy tách riêng; trang 
+admin dùng được 
+B, C 
+4 Cuối tuần 8 Có số liệu: kiểm thử oversell, p95 tìm kiếm, thử gây lỗi (tắt 
+RabbitMQ, Elasticsearch, Notification); kiểm tra ranh giới xanh 
+D 
+Nộp Tuần 10 Mã nguồn, báo cáo, bộ sơ đồ, video demo, slide bảo vệ Cả nhóm 
+9.4 Pipeline build cho mỗi module 
+Mỗi người đi qua cùng tám bước cho từng module của mình: 
+1. Viết Bounded Context canvas: aggregate, bất biến nghiệp vụ, event phát và nghe. 
+2. Vẽ Use Case, Class và Sequence của module (xem mục 8). 
+3. Viết test trước cho nghiệp vụ lõi (chuyển trạng thái, tính giá, giữ kho). 
+4. Cài đặt theo thứ tự domain, application, infrastructure, presentation. 
+5. Gắn các pattern đã phân công và ghi ADR cho mỗi quyết định lớn. 
+6. Tích hợp qua port hoặc event; viết contract test cho event. 
+7. Chạy lát cắt đầu-cuối với các module khác, kể cả giao diện. 
+8. Đo bằng chứng, cập nhật sơ đồ cho khớp mã, rồi thêm module vào Phụ lục (mục 10). 
+9.5 Pipeline CI cho mỗi pull request 
+1. Lint và định dạng mã. 
+2. Test đơn vị. 
+3. Kiểm tra ranh giới module (không import nội bộ module khác, không khóa ngoại chéo schema). 
+4. Test tích hợp với Testcontainers (PostgreSQL, RabbitMQ, Elasticsearch). 
+5. Build image và chạy smoke test bằng Docker Compose, chờ healthcheck. 
+6. Trên nhánh chính: chạy k6 smoke và xuất lại sơ đồ. 
+7. Cần ít nhất một người khác duyệt trước khi merge. 
+Quy ước nhánh: trunk-based, PR nhỏ (khoảng 400 dòng trở xuống), gắn tag cho từng mốc. 
+
+=====PAGE=====
+
+9.6 Nhịp làm việc hằng tuần 
+• Đầu tuần (30 phút): chốt việc của tuần, rà các phụ thuộc giữa các vai. 
+• Giữa tuần: demo nội bộ bản đang chạy; ai bị chặn thì nêu ngay. 
+• Cuối tuần: tích hợp lên nhánh chính, kiểm tra mốc nếu tuần đó có mốc, cập nhật sơ đồ và ADR. 
+ 
+10. Phụ lục: quá trình build từng module (sẽ bổ sung) 
+Mỗi module sẽ được thêm vào cuối tài liệu theo cùng một khung, khi module đó làm xong: 
+1. Mục tiêu và các yêu cầu FR liên quan. 
+2. Thiết kế: sơ đồ Use Case, Class, Sequence, Activity, State của module. 
+3. Pattern áp dụng, vì sao chọn, đánh đổi. 
+4. Cấu trúc thư mục và các lớp chính. 
+5. API công khai và event phát, nghe. 
+6. Các bước build theo thứ tự thực hiện. 
+7. Kiểm thử và bằng chứng đo được. 
+8. ADR đã ghi và vấn đề gặp phải. 
+Module Người Tuần dự kiến Mục sẽ bổ sung 
+Nền tảng chung (bus, outbox, consumer 
+idempotent) 
+D 1-2 10.1 
+Identity D 2 10.2 
+Catalog C 2-3 10.3 
+Inventory A 2-4 10.4 
+Cart và Pricing C 3 10.5 
+Order A 3-6 10.6 
+Payment B 3-6 10.7 
+Shipping B 5-6 10.8 
+Search C 4-7 10.9 
+Loyalty D 5-7 10.10 
+Notification Service B 7 10.11 
+ 
+ 
+ 
+ 
+ 
+
+=====PAGE=====
+
+ 
+ 

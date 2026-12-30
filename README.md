@@ -52,6 +52,17 @@ Identity nằm trong schema `identity` với `users`, `roles`, `refresh_tokens`.
 
 Payment hỗ trợ COD, MoMo mock và VNPay sandbox. Điền `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` và các biến `VNPAY_*` trong `.env` (xem `.env.example`) để bật tạo giao dịch và nhận IPN. Luồng thử nghiệm, quy tắc chữ ký và mô hình dữ liệu nằm trong `docs/bounded-contexts/payment.md`.
 
+## Catalog, Search, Cart và Pricing
+
+Sau khi `docker compose up --build --wait` đã khởi động PostgreSQL, Redis, RabbitMQ và Elasticsearch, có thể nạp cấu hình nghiệp vụ và dữ liệu demo bằng:
+
+```sh
+pnpm --filter @ecom/api seed:pricing
+pnpm --filter @ecom/api seed:catalog
+```
+
+Pricing seed ghi hạng và ngưỡng freeship; voucher entitlements giữ inactive đến khi admin xác nhận cách tính ngưỡng đơn tối thiểu sau/ trước giảm giá. Catalog seed tạo 2.000 sản phẩm demo ở trạng thái DRAFT với giá 0; cần bổ sung thông tin thật trước khi xuất bản. Surcharge trên 1 kg chưa được seed cho đến khi chốt giá/kg và cách làm tròn. Chi tiết ranh giới, quyết định còn chờ, ports và sơ đồ C nằm trong `docs/bounded-contexts/`, `docs/adr/ADR-0006-pricing-rules-and-shipping-handoff.md` và `docs/diagrams/README.md`.
+
 ## Bắt đầu một module
 
 Mỗi module ở `apps/api/src/modules/<module>/` có `domain/`, `application/`, `infrastructure/`, `presentation/`, migration riêng và `index.ts` làm API công khai. Đưa port và event type cần chia sẻ vào `index.ts`; import module khác qua public API, không qua đường dẫn nội bộ. Tạo migration trong schema của module và không khai báo khóa ngoại sang schema khác. Shared kernel nằm trong `apps/api/src/shared/`.

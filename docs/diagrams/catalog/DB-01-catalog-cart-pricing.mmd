@@ -1,0 +1,30 @@
+flowchart LR
+  subgraph CatalogSchema[PostgreSQL schema catalog]
+    Cat[categories: id, parent_id, slug, name]
+    Prod[products: id, sku, slug, category_id, version]
+    Var[variants: id, product_id, sku, list_price, currency]
+    Bundle[bundle_components: bundle_product_id, variant_id, quantity]
+    Cat -->|same-schema FK| Prod
+    Prod -->|same-schema FK| Var
+    Prod -->|same-schema FK| Bundle
+    Var -->|same-schema FK| Bundle
+  end
+  subgraph CartStore[Redis Cart write model]
+    Cart[cart:v1:userId hash<br/>variantId → quantity]
+  end
+  subgraph PricingSchema[PostgreSQL schema pricing]
+    Tier[tier_discount_rules: tier, basis points]
+    Ent[voucher_entitlements: tier, category, value, minimum, minimum_basis, quota]
+    Grant[voucher_grants: code, userId, category, minimum_basis, status, expiry, orderId]
+    Free[free_shipping_rules: zone, tier, minimum]
+    Weight[shipping_weight_surcharge_rules: zone, fee_per_kg, rounding_mode, active]
+    Member[member_tier_projection: userId, tier, cumulativeSpend]
+    Monthly[monthly_member_tiers: userId, month, best tier seen]
+    Tier -. tier value only .-> Ent
+    Tier -. tier value only .-> Free
+    Tier -. tier value only .-> Weight
+    Tier -. tier value only .-> Member
+    Tier -. tier value only .-> Monthly
+  end
+  Var -. variant ID only; no cross-store FK .-> Cart
+  Member -. user ID only; no cross-schema FK .-> Grant

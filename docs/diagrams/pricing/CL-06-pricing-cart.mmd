@@ -1,0 +1,30 @@
+classDiagram
+  class CartController {
+    +get()
+    +put(item)
+    +remove(variantId)
+    +quote(voucherCodes)
+  }
+  class CartPort {
+    <<public interface>>
+    +get(userId)
+    +put(userId, item)
+    +remove(userId, variantId)
+  }
+  class PricingPort {
+    <<public interface>>
+    +calculate(request)
+    +availableVouchers(userId)
+    +reserveVouchers(userId, codes, orderId)
+  }
+  class PricingService
+  class MemberDiscountDecorator
+  class VoucherDiscountDecorator
+  class FreeShippingDecorator
+  class ShippingVoucherDecorator
+  CartController --> CartPort
+  CartController ..> PricingPort : quote
+  PricingService --> MemberDiscountDecorator
+  PricingService --> VoucherDiscountDecorator
+  PricingService --> FreeShippingDecorator
+  PricingService --> ShippingVoucherDecorator

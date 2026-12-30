@@ -1,0 +1,21 @@
+sequenceDiagram
+  participant Client
+  participant Search as SearchService
+  participant Cache as Redis result cache
+  participant ES as Elasticsearch Proxy
+  participant PG as search.product_documents
+  Client->>Search: search(filters, cursor)
+  Search->>Cache: read generation + request key
+  alt cache hit
+    Cache-->>Search: cached page
+  else cache miss
+    Search->>ES: bounded search request
+    alt Elasticsearch responds
+      ES-->>Search: results, count, facets, cursor
+    else Elasticsearch error/timeout/circuit open
+      Search->>PG: filtered PostgreSQL projection query
+      PG-->>Search: results, count, facets, cursor
+    end
+    Search->>Cache: write page for 3 seconds
+  end
+  Search-->>Client: page

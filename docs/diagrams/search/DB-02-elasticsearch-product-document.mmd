@@ -1,0 +1,33 @@
+classDiagram
+  class ProductDocumentV1 {
+    keyword productId
+    integer version
+    keyword status
+    keyword sku
+    keyword slug
+    text name
+    text description
+    keyword brand
+    keyword categoryId
+    keyword[] categoryPath
+    double minPrice
+    double maxPrice
+    date updatedAt
+    NestedVariant[] variants
+    BundleComponent[] components
+  }
+  class NestedVariant {
+    keyword variantId
+    keyword sku
+    keyword color
+    keyword size
+    double listPrice
+    keyword currency
+  }
+  class BundleComponent {
+    keyword variantId
+    integer quantity
+  }
+  ProductDocumentV1 *-- NestedVariant
+  ProductDocumentV1 *-- BundleComponent
+  note for ProductDocumentV1 "Elasticsearch read model; PostgreSQL fallback is search.product_documents. Catalog is never queried directly."

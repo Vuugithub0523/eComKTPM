@@ -1,4 +1,4 @@
-import type { PriceBreakdown, PricingPort } from '..';
+import type { PriceBreakdown, PricingPort, PricingRequest } from '..';
 
 export class InMemoryPricingPort implements PricingPort {
   constructor(
@@ -6,11 +6,7 @@ export class InMemoryPricingPort implements PricingPort {
     private readonly currency = 'VND',
   ) {}
 
-  async calculate(input: {
-    userId: string;
-    items: { variantId: string; qty: number }[];
-    voucherCode?: string;
-  }): Promise<PriceBreakdown> {
+  async calculate(input: PricingRequest): Promise<PriceBreakdown> {
     const lines = input.items.map((item) => {
       const unitPrice = this.unitPrices[item.variantId];
       if (
@@ -34,9 +30,28 @@ export class InMemoryPricingPort implements PricingPort {
     return {
       lines,
       subtotal,
+      memberDiscount: 0,
+      orderDiscount: 0,
+      shippingFee: input.shipping?.fee ?? 0,
+      shippingWeightSurcharge: 0,
+      shippingDiscount: 0,
+      appliedVouchers: [],
       discount: 0,
-      total: subtotal,
+      total: subtotal + (input.shipping?.fee ?? 0),
       currency: this.currency,
     };
   }
+
+  async availableVouchers() {
+    return [];
+  }
+  async reserveVouchers(
+    _userId: string,
+    codes: readonly string[],
+  ): Promise<void> {
+    if (codes.length > 0)
+      throw new Error('In-memory pricing adapter has no voucher grants');
+  }
+  async releaseVouchers(): Promise<void> {}
+  async confirmVouchers(): Promise<void> {}
 }

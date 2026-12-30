@@ -1,0 +1,14 @@
+sequenceDiagram
+  participant Shipping as Shipping (B)
+  participant Order as Order (A)
+  participant Rabbit as RabbitMQ
+  participant Loyalty as Loyalty (D)
+  participant Pricing as Pricing (C)
+  participant Notify as Notification (B)
+  Shipping->>Order: shipment delivered / status callback via B Adapter
+  Order->>Rabbit: publish OrderDelivered through outbox
+  Rabbit->>Loyalty: consume OrderDelivered and update spend/tier
+  Loyalty->>Rabbit: publish versioned MemberTierChanged
+  Rabbit->>Pricing: update Pricing-owned tier projection
+  Rabbit->>Notify: send delivery / tier notification
+  Note over Shipping,Notify: Cross-owner sequence diagram only; C implements only the Pricing consumer.

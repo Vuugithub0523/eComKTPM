@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant Shopper
+  participant Cart as CartController / CartPort
+  participant Redis
+  participant Pricing as PricingPort
+  participant Catalog as CatalogPort
+  participant Tier as MemberTierPort projection
+  Shopper->>Cart: add or replace variant quantity
+  Cart->>Redis: HSET cart:v1:{JWT subject}
+  Shopper->>Cart: preview quote(selected voucher codes)
+  Cart->>Redis: read own cart
+  Cart->>Pricing: calculate(userId, items, voucherCodes)
+  Pricing->>Catalog: get current variants/list prices
+  Pricing->>Tier: get member tier
+  Pricing->>Pricing: member discount → order voucher
+  Pricing-->>Cart: line and total breakdown
+  Cart-->>Shopper: merchandise/discount estimate
+  Note over Cart,Pricing: ShippingPort is not present yet; this is not a final checkout total.

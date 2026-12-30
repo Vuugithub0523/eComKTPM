@@ -1,0 +1,14 @@
+flowchart LR
+  Shopper((Authenticated shopper))
+  View([View own cart])
+  Add([Add or replace quantity])
+  Remove([Remove item])
+  Clear([Clear cart])
+  Quote([Preview merchandise quote and selected vouchers])
+  Shopper --> View
+  Shopper --> Add
+  Shopper --> Remove
+  Shopper --> Clear
+  Shopper --> Quote
+  Quote -. uses PricingPort .-> Pricing[Pricing]
+  Add -. uses JWT subject .-> Identity[Identity claims]

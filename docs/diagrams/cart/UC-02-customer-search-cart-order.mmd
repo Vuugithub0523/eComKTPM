@@ -1,0 +1,18 @@
+flowchart LR
+  Customer((Customer))
+  Search[Search products]
+  Filter[Filter / sort / page]
+  View[View product details]
+  Add[Add or update cart]
+  Quote[Preview price and vouchers]
+  Checkout[Place order]
+  Customer --> Search
+  Search --> Filter
+  Filter --> View
+  View --> Add
+  Add --> Quote
+  Quote --> Checkout
+  Search -. CatalogPort and SearchPort .-> Product[Catalog / Search contexts]
+  Add -. CartPort .-> Cart[Cart context]
+  Quote -. PricingPort .-> Pricing[Pricing context]
+  Checkout -. handoff to owner A .-> Order[Order context]

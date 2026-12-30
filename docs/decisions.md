@@ -1,3 +1,7 @@
+# Current-policy note
+
+The tier numbering and exact member discounts, voucher quotas/values, and freeship thresholds in older sections below predate the latest owner-provided rules. Use [ADR-0006](adr/ADR-0006-pricing-rules-and-shipping-handoff.md) for current policy. The owner confirmed that `3004`–`3007` are assignment/interface labels within the monolith, not TCP listeners.
+
 # Architecture Decision Records (ADR) — Hệ thống E-Commerce Thời Trang
 
 Tài liệu này ghi nhận các quyết định kiến trúc, quy tắc nghiệp vụ cốt lõi, cấu hình cổng dịch vụ (Ports) và phạm vi dữ liệu chuẩn cho hệ thống thương mại điện tử thời trang hướng sự kiện (Event-Driven Architecture).

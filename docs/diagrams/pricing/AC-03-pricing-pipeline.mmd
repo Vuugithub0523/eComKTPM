@@ -1,0 +1,26 @@
+flowchart TD
+  Start([Start quote]) --> Sum[Sum product lines]
+  Sum --> Member[Apply current tier discount]
+  Member --> VoucherOrder{ORDER voucher selected?}
+  VoucherOrder -->|yes, eligible and AVAILABLE| Basis{Minimum basis configured?}
+  Basis -->|yes| OrderDiscount[Apply to eligible merchandise, capped at remaining subtotal]
+  Basis -->|no| Unconfigured[Reject until policy is configured]
+  VoucherOrder -->|no| Zone
+  OrderDiscount --> Zone[Shipping supplies resolved zone and base fee]
+  Zone --> Weight[Apply configured per-zone surcharge above 1 kg]
+  Weight --> WeightReady{Weight over 1 kg and surcharge configured?}
+  WeightReady -->|yes| AddWeight[Add per-zone surcharge]
+  WeightReady -->|no, ≤1 kg| F
+  WeightReady -->|over 1 kg, missing rule| RejectWeight[Reject quote until rate is configured]
+  AddWeight --> F[Check freeship by zone, tier, and post-discount merchandise value]
+  F --> Free{Freeship threshold met?}
+  Free -->|yes| Zero[Set final shipping fee to zero]
+  Free -->|no| ShipVoucher
+  Zero --> NoConsume[Do not apply/reserve shipping voucher]
+  ShipVoucher{Shipping voucher selected and fee remains?} -->|yes, eligible and AVAILABLE| ShipDiscount[Apply up to remaining shipping fee]
+  ShipVoucher -->|no| Total
+  ShipDiscount --> Total[Total = merchandise after discounts + final shipping fee]
+  NoConsume --> Total
+  Total --> Quote([Return full quote snapshot])
+  Unconfigured --> Stop([Quote not available])
+  RejectWeight --> Stop

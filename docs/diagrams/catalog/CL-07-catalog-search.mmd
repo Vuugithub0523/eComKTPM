@@ -1,0 +1,44 @@
+classDiagram
+  class Product {
+    +id
+    +version
+    +variants
+    +components
+    +clone(identity)
+    +changeVariantPrice(id, price)
+  }
+  class Variant
+  class BundleComponent {
+    +variantId
+    +quantity
+  }
+  class CategoryNode {
+    +children
+    +path()
+    +descendantIds()
+  }
+  class AttributePool {
+    +intern(kind, value)
+  }
+  class CatalogPort {
+    <<public interface>>
+    +getVariants(ids)
+    +listSearchableProducts(cursor, limit)
+    +listProductsForReindex(cursor, limit)
+  }
+  class SearchService {
+    +search(request)
+    +reindex()
+  }
+  class SearchEngineProxy {
+    +search(request)
+  }
+  class ElasticsearchClient
+  Product *-- Variant
+  Product *-- BundleComponent
+  CategoryNode *-- CategoryNode
+  Product ..> AttributePool : shared attributes
+  CatalogPort ..> Product : query through adapter
+  SearchService ..> CatalogPort : reindex only
+  SearchService --> SearchEngineProxy
+  SearchEngineProxy --> ElasticsearchClient
